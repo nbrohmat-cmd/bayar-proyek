@@ -50,7 +50,7 @@ var API = {
       if (!o.diam) Muat.selesai();
       if (res.tokenBaru) { self.token = res.tokenBaru; Sesi.simpanToken(res.tokenBaru); }
       if (res.ms != null) self.lastMs = res.ms;
-      if (res.v) self.versiServer = res.v;
+      if (res.v) { self.versiServer = res.v; if (window.App && App.cekVersi) App.cekVersi(res.v); }
       if (res.nq > 0) kurasNotif();
       if (!res.ok) {
         var er = res.error || {};

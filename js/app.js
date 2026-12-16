@@ -1,5 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.1.1';
+var VERSI_APP = '1.1.2';
+/* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
+var SERVER_MIN = '1.1.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -90,14 +92,24 @@ var App = {
   },
 
   /* ---------- kerangka ---------- */
+  /* Peringatan bila backend (Apps Script) masih versi lama: hanya untuk Super Admin & Admin yang bisa memperbaikinya. */
+  cekVersi: function (v) {
+    var e = $('#peringatanVersi'); if (!e || !v) return;
+    var angka = function (x) { return String(x).split('.').map(function (n) { return +n || 0; }); };
+    var a = angka(v), b = angka(SERVER_MIN), lama = false;
+    for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) { lama = a[i] < b[i]; break; } }
+    var boleh = Sesi.punya && Sesi.punya('superadmin administrator');
+    e.hidden = !(lama && boleh);
+    if (!e.hidden) e.innerHTML = ikon('awas', 's') + '<span><b>Backend masih versi ' + F.esc(v) + '</b>, sedangkan tampilan ini butuh minimal versi ' + SERVER_MIN + '. Fitur baru (mis. peran Admin) belum aktif. Ganti berkas backend di Apps Script, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>.</span>';
+  },
   pasangShell: function (memuat) {
     var me = Sesi.me || {};
     $('#root').innerHTML =
       '<div class="app" id="app"><aside class="sidebar"><div class="logo"><div class="logo-ikon">' + ikon('helm') + '</div><div><b>Bayar Proyek</b><small>Manajemen Pembayaran Konstruksi</small></div></div>' +
       '<nav class="nav" id="nav"></nav><div class="sidebar-kaki"><div id="infoProyek"></div><div style="margin-top:6px">Bayar tepat. Proyek lancar.</div></div></aside>' +
-      '<div class="kolom-utama"><div class="offline" id="offline" hidden>Koneksi terputus. Data yang tampil mungkin belum terbaru.</div>' +
+      '<div class="kolom-utama"><div class="peringatan-versi" id="peringatanVersi" hidden></div><div class="offline" id="offline" hidden>Koneksi terputus. Data yang tampil mungkin belum terbaru.</div>' +
       '<header class="topbar"><button class="ikon-btn menu-btn" id="btnLaci" aria-label="Menu">' + ikon('menu') + '</button>' +
-      '<div class="judul"><small id="judulSub"></small><h1 id="judulHal">' + (memuat ? 'Memuat…' : '') + '</h1></div>' +
+      '<div class="judul"><h1 id="judulHal">' + (memuat ? 'Memuat…' : '') + '</h1></div>' +
       '<div class="pemilih-bungkus baris" style="flex-wrap:nowrap"><label class="pemilih" title="Perusahaan">' + ikon('gedung', 's') + '<select id="pilihPt" aria-label="Perusahaan"></select></label>' +
       '<label class="pemilih" title="Proyek">' + ikon('proyek', 's') + '<select id="pilihPr" aria-label="Proyek"></select></label></div>' +
       '<a class="ikon-btn" href="#/persetujuan" id="btnLonceng" aria-label="Persetujuan">' + ikon('lonceng') + '<span class="titik" id="titikLonceng" hidden></span></a>' +
@@ -136,7 +148,7 @@ var App = {
   },
   tandaiMenu: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); }); },
   tutupLaci: function () { var a = $('#app'); if (a) a.classList.remove('laci'); },
-  judul: function (j, sub) { var h = $('#judulHal'); if (h) { h.textContent = j; h.title = j; $('#judulSub').textContent = sub || ''; $('#judulSub').title = sub || ''; } document.title = j + ' · Bayar Proyek'; },
+  judul: function (j) { var h = $('#judulHal'); if (h) { h.textContent = j; h.title = j; } document.title = j + ' · Bayar Proyek'; },
   menuPengguna: function () {
     var me = Sesi.me || {}, b = Sesi.boot || {};
     Modal.buka({ judul: 'Akun', isi: '<div class="baris"><span class="avatar">' + F.esc(F.inisial(me.nama)) + '</span><div><b>' + F.esc(me.nama) + '</b><div class="redup">' + F.esc(me.email) + '</div></div></div>' +

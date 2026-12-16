@@ -261,6 +261,9 @@ table.tbl { width: 100%; border-collapse: collapse; }
 @keyframes kilau { to { background-position: -200% 0; } }
 .catatan-box { border-radius: 10px; padding: 12px 14px; font-size: 13.5px; display: flex; gap: 10px; align-items: flex-start; }
 .catatan-box.info { background: var(--biru-soft); color: #1E40AF; } .catatan-box.warn { background: var(--kuning-soft); color: #92400E; } .catatan-box.bahaya { background: var(--merah-soft); color: #991B1B; } .catatan-box.ok { background: var(--hijau-soft); color: #166534; }
+.peringatan-versi { background: #FFF4E5; color: #8A4B00; border-bottom: 1px solid #F5C98B; font-size: 13px; padding: 8px 28px; display: flex; gap: 8px; align-items: flex-start; }
+.peringatan-versi[hidden] { display: none; }
+.peringatan-versi svg { flex: none; margin-top: 2px; }
 .offline { background: #991B1B; color: #fff; text-align: center; font-size: 13px; padding: 6px; }
 .verif { max-width: 560px; margin: 40px auto; padding: 0 16px; }
 .cap-sah { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 12px; }
@@ -288,6 +291,7 @@ dl.dl dt { color: var(--redup); } dl.dl dd { margin: 0; font-weight: 500; }
   .pemilih { max-width: none; height: 38px; } .pemilih select { max-width: none; width: 100%; height: 36px; font-size: 13px; }
   .pengguna div { display: none; } .pengguna { border-left: 0; padding-left: 0; }
   #isi { padding: 16px 14px 96px; }
+  .peringatan-versi { padding: 8px 14px; }
   .g2, .g4, .form-grid { grid-template-columns: minmax(0, 1fr); }
   .kpi .nilai { font-size: 22px; }
   .kartu-isi { padding: 16px; } .kartu-kepala { padding: 14px 16px; }
