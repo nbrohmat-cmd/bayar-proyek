@@ -1,5 +1,5 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.1.2';
+var VERSI_APP = '1.1.3';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
 var SERVER_MIN = '1.1.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
@@ -98,9 +98,9 @@ var App = {
     var angka = function (x) { return String(x).split('.').map(function (n) { return +n || 0; }); };
     var a = angka(v), b = angka(SERVER_MIN), lama = false;
     for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) { lama = a[i] < b[i]; break; } }
-    var boleh = Sesi.punya && Sesi.punya('superadmin administrator');
+    var boleh = Sesi.punya && Sesi.punya('superadmin administrator'), idServer = ((CFG.GAS_API_URL || '').match(/\/s\/([^/]+)\/exec/) || [, CFG.GAS_API_URL || '?'])[1];
     e.hidden = !(lama && boleh);
-    if (!e.hidden) e.innerHTML = ikon('awas', 's') + '<span><b>Backend masih versi ' + F.esc(v) + '</b>, sedangkan tampilan ini butuh minimal versi ' + SERVER_MIN + '. Fitur baru (mis. peran Admin) belum aktif. Ganti berkas backend di Apps Script, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>.</span>';
+    if (!e.hidden) e.innerHTML = ikon('awas', 's') + '<span><b>Backend masih versi ' + F.esc(v) + '</b>, sedangkan tampilan ini butuh minimal versi ' + SERVER_MIN + '. Fitur baru (mis. peran Admin) belum aktif. Ganti berkas backend di Apps Script, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>. Aplikasi ini terhubung ke server berakhiran <b>…' + F.esc(idServer.slice(-8)) + '</b>: pastikan sama dengan ID Penerapan di Kelola deployment.</span>';
   },
   pasangShell: function (memuat) {
     var me = Sesi.me || {};
