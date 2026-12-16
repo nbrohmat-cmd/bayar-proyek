@@ -4,18 +4,21 @@
 var Pengajuan = {
   rekapHtml: function (p) {
     var r = function (no, lbl, v, kls) { return '<div class="r ' + (kls || '') + '"><span>' + no + '. ' + lbl + '</span><span>' + v + '</span></div>'; };
-    var neg = function (v) { return v ? '-' + F.rp(v) : F.rp(0); };
+    var neg = function (v) { return v ? '-' + F.rp(v) : F.rp(0); }, pemilik = p.pph_ditanggung === 'pemilik';
+    var pphR = function (no) { return pemilik ? r(no, 'PPh (' + F.angP(p.pph_tarif) + '%) <span class="pill oranye">ditanggung pemilik</span>', F.rp(p.pph)) : r(no, 'PPh (' + F.angP(p.pph_tarif) + '%)', neg(p.pph), 'min'); };
+    var ket = pemilik ? 'Bruto tanpa potongan PPh (PPh dibayar pemilik pekerjaan)' : null;
+    var real = +p.ditransfer_hitung > 0 ? '<div class="catatan-box info" style="margin-top:10px">' + ikon('info', 's') + '<span><b>Realisasi pembayaran.</b> Hasil hitung: ditransfer ' + F.rp(p.ditransfer_hitung) + ' (bruto ' + F.rp(p.bruto_hitung) + ', PPh ' + F.rp(p.pph_hitung) + '). Dibayar ' + F.rp(p.ditransfer) + ', sehingga bruto, PPh, dan sisa kontrak disesuaikan.</span></div>' : '';
     if (p.jenis !== 'TERMIN') {
       return '<div class="rekap">' + r(1, 'Nilai kontrak', F.rp(p.k)) + (p.jenis === 'DP' ? r(2, 'Uang muka (DP ' + F.angP(p.dp_persen) + '%)', F.rp(p.dp_nilai)) : r(2, 'Retensi tertahan (' + F.angP(p.retensi_persen) + '%)', F.rp(p.retensi))) +
-        '<div class="r sorot"><span>Bayar (bruto)</span><span>' + F.rp(p.bayar_bruto) + '</span></div>' + r(3, 'PPh (' + F.angP(p.pph_tarif) + '%)', neg(p.pph), 'min') +
-        '<div class="transfer"><div><small>DITRANSFER (DIBULATKAN)</small><span class="redup kecil">Netto siap transfer</span></div><b>' + F.rp(p.ditransfer) + '</b></div></div>';
+        '<div class="r sorot"><span>Bayar (bruto)</span><span>' + F.rp(p.bayar_bruto) + '</span></div>' + pphR(3) +
+        '<div class="transfer"><div><small>DITRANSFER (DIBULATKAN)</small><span class="redup kecil">' + (ket || 'Netto siap transfer') + '</span></div><b>' + F.rp(p.ditransfer) + '</b></div></div>' + real;
     }
     return '<div class="rekap">' + r(1, 'Nilai kontrak', F.rp(p.k)) + r(2, 'Uang muka (DP ' + F.angP(p.dp_persen) + '%)', F.rp(p.dp_nilai)) + r(3, 'Progres s.d. periode ini', F.pct(p.p)) +
       r(4, 'Nilai progres s.d. ini', F.rp(p.nilai_progres)) + r(5, 'Pengembalian DP s.d. ini', neg(p.kembali_dp), 'min') + r(6, 'Retensi s.d. ini (' + F.angP(p.retensi_persen) + '%)', neg(p.retensi), 'min') +
       r(7, '<b>Hak bayar s.d. ini</b>', F.rp(p.hak_bayar)) + r(8, 'Sudah dibayar (termin sebelumnya)', F.rp(p.sudah_dibayar)) +
       '<div class="r sorot"><span>9. Bayar periode ini (bruto)</span><span>' + F.rp(p.bayar_bruto) + '</span></div>' +
-      r(10, 'Pengembalian DP periode ini', F.rp(p.kembali_dp_ini)) + r(11, 'PPh (' + F.angP(p.pph_tarif) + '%)', neg(p.pph), 'min') +
-      '<div class="transfer"><div><small>12. DITRANSFER (DIBULATKAN)</small><span class="redup kecil">Netto siap transfer ke rekening penerima</span></div><b>' + F.rp(p.ditransfer) + '</b></div></div>';
+      r(10, 'Pengembalian DP periode ini', F.rp(p.kembali_dp_ini)) + pphR(11) +
+      '<div class="transfer"><div><small>12. DITRANSFER (DIBULATKAN)</small><span class="redup kecil">' + (ket || 'Netto siap transfer ke rekening penerima') + '</span></div><b>' + F.rp(p.ditransfer) + '</b></div></div>' + real;
   },
   LANGKAH: [[1, 'Pelaksana', 'pelaksana'], [2, 'Admin Proyek', 'admin'], [3, 'Manager Proyek', 'manager'], [4, 'Cost Control', 'costcontrol'], [5, 'Pimpinan', 'pimpinan'], [6, 'Keuangan', 'keuangan']],
   STEP_STATUS: { DIAJUKAN: 3, DIPERIKSA_MANAGER: 4, DIPERIKSA_CC: 5, DISETUJUI: 6, DIBAYAR: 6, DOKUMEN_TERBIT: 7, DIKEMBALIKAN: 2, BATAL: 0 },
@@ -46,7 +49,7 @@ var Pengajuan = {
     if (d.indexOf('batal') > -1) h += '<button class="btn bahaya lebar" data-aksi="batal">' + ikon('silang', 's') + ' Batalkan pengajuan</button>';
     return h + '</div>';
   },
-  pasangTindakan: function (ctx, tipe, id, no) {
+  pasangTindakan: function (ctx, tipe, id, no, nilaiHitung) {
     var jalankan = function (aksi, data, pesan) { return T(aksi, Object.assign({ id: id, tipe: tipe }, data)).then(function () { Toast.tampil(pesan, 'ok'); Router.muatUlang(); App.segarkanBoot().catch(function () { }); }); };
     ctx.aksi('teruskan', function (b) { Modal.form({ judul: 'Teruskan ' + no, label: 'Teruskan', isi: Form.f({ n: 'catatan', l: 'Catatan (opsional)', t: 'textarea' }), kirim: function (f) { return jalankan('pengajuan.aksi', { aksi: 'teruskan', catatan: f.catatan }, 'Pengajuan diteruskan'); } }); });
     ctx.aksi('kembalikan', function () {
@@ -55,6 +58,7 @@ var Pengajuan = {
     });
     ctx.aksi('transfer', function () {
       Modal.form({ judul: 'Catat transfer ' + no, label: 'Catat transfer', kelas: 'hijau', isi: Form.f({ n: 'tgl_transfer', l: 'Tanggal transfer', t: 'date', v: F.hariIni(), w: 1 }) +
+        (tipe === 'SK' && nilaiHitung ? Form.f({ n: 'nilai_transfer', l: 'Nilai yang benar-benar ditransfer (Rp)', v: F.ang(nilaiHitung), angka: 1, w: 1, help: 'Hasil hitung ' + F.rp(nilaiHitung) + '. Bila dibayar berbeda (mis. dibulatkan), isi nilai sebenarnya: bruto, PPh, dan sisa kontrak menyesuaikan.' }) : '') +
         '<div class="field"><label>Bukti transfer (foto/PDF, opsional)</label><input type="file" id="buktiTf" accept="image/*,application/pdf"></div>' + Form.f({ n: 'catatan', l: 'Catatan (no. referensi bank, dll.)' }),
         kirim: function (f, m) {
           var file = $('#buktiTf', m.el).files[0];
@@ -136,7 +140,7 @@ Router.daftar('pengajuan', {
           '<span class="pill biru">' + (+d.kontrak.nilai ? 'Kontrak ' + F.rpS(d.kontrak.nilai) : '') + '</span>') + rincian + foto + '</div>' +
         '<div class="tumpuk" style="gap:20px;align-content:start">' + UI.kartu('Alur Persetujuan (6 Langkah)', '', '<div class="kartu-isi">' + Pengajuan.lini(d.riwayat, p.status) + '</div>') +
           UI.kartu('Tindakan', '', '<div class="kartu-isi">' + Pengajuan.tindakanHtml(d.tindakan, p.status, 'SK') + '</div>') + Pengajuan.dokumenHtml(d.dokumen) + '</div></div>';
-      Pengajuan.pasangTindakan(ctx, 'SK', p.id, p.no);
+      Pengajuan.pasangTindakan(ctx, 'SK', p.id, p.no, p.ditransfer);
     });
   }
 });

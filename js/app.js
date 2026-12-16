@@ -1,7 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.1.3';
+var VERSI_APP = '1.3.0';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
-var SERVER_MIN = '1.1.0';
+var SERVER_MIN = '1.3.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -32,10 +32,13 @@ var App = {
       '<div class="masuk"><div class="masuk-kiri"><div class="logo"><div class="logo-ikon">' + ikon('helm') + '</div><div><b>Bayar Proyek</b><small>Manajemen Pembayaran Konstruksi</small></div></div>' +
       '<div style="position:relative;z-index:1"><h1>Bayar tepat. Proyek lancar.</h1><p>Progres mingguan, pengajuan subkontraktor, upah pekerja harian, dan persetujuan berjenjang dalam satu aplikasi.</p></div>' +
       '<div class="fitur" style="position:relative;z-index:1;display:flex;gap:18px;color:#B8C7E5;font-size:13px">' + ikon('perisai', 's') + ' Data terpisah per perusahaan · Alur 6 langkah · Dokumen ber-QR</div></div>' +
-      '<div class="masuk-kanan"><div class="kartu-masuk"><h2>Masuk</h2><p class="redup" style="margin:0">Gunakan akun Google yang sudah didaftarkan admin.</p>' +
-      '<div id="tombolGoogle"><span class="redup kecil">Memuat tombol Google…</span></div>' +
-      '<p class="redup kecil tengah" style="margin:0">Hanya akun terdaftar yang bisa masuk.</p>' +
-      '<div class="pemisah">atau</div>' +
+      '<div class="masuk-kanan"><div class="kartu-masuk"><h2>Masuk</h2><p class="redup" style="margin:0">Gunakan email dan kata sandi yang dibuat Super Admin / Admin.</p>' +
+      '<div id="statusServer"></div>' +
+      '<form class="form" id="formMasuk">' + Form.f({ n: 'email', l: 'Email', t: 'email', ph: 'nama@perusahaan.com', attr: ' autocomplete="username" inputmode="email" autocapitalize="off"' }) +
+      Form.f({ n: 'sandi', l: 'Kata sandi', t: 'password', attr: ' autocomplete="current-password"' }) + '<div class="galat-umum"></div><button class="btn utama lebar" type="submit">Masuk</button></form>' +
+      '<div id="blokGoogle" hidden><div class="pemisah">atau</div><div id="tombolGoogle"></div></div>' +
+      '<p class="redup kecil tengah" style="margin:0">Lupa kata sandi? Minta Super Admin / Admin membuatkan yang baru.</p>' +
+      '<div class="pemisah"></div>' +
       '<details id="darurat"><summary class="redup kecil" style="cursor:pointer">Masuk dengan akses darurat (super admin)</summary>' +
       '<form class="form" id="formDarurat" style="margin-top:12px">' + Form.f({ n: 'username', l: 'Nama pengguna', v: 'darurat', attr: ' autocomplete="username"' }) +
       Form.f({ n: 'sandi', l: 'Kata sandi', t: 'password', attr: ' autocomplete="current-password"' }) + '<div class="galat-umum"></div><button class="btn utama lebar" type="submit">Masuk</button></form></details>' +
@@ -44,16 +47,22 @@ var App = {
     $('#toast') || document.body.insertAdjacentHTML('beforeend', '<div id="toast"></div>');
     if (location.hash === '#darurat' || location.hash === '#/darurat') $('#darurat').open = true;
     API.hangatkan('masuk');
+    $('#formMasuk').onsubmit = function (e) {
+      e.preventDefault(); var f = e.target, d = Form.baca(f), b = $('button', f); Form.bersih(f);
+      if (!d.email || !d.sandi) { Form.galat(f, { message: 'Isi email dan kata sandi.' }); return; }
+      b.classList.add('sibuk');
+      App.masuk('auth.masuk', { email: d.email, sandi: d.sandi }).catch(function (er) { b.classList.remove('sibuk'); Form.galat(f, er); });
+    };
     $('#formDarurat').onsubmit = function (e) {
       e.preventDefault(); var f = e.target, d = Form.baca(f), b = $('button', f); Form.bersih(f); b.classList.add('sibuk');
       App.masuk('auth.darurat', { username: d.username, sandi: d.sandi }).catch(function (er) { b.classList.remove('sibuk'); Form.galat(f, er); });
     };
     Q('auth.konfig', {}, { ttl: 600000 }).then(function (k) {
-      var w = $('#tombolGoogle'); if (!w) return;
+      var w = $('#statusServer'); if (!w) return;
       if (!k.siap) { w.innerHTML = '<div class="catatan-box warn">' + ikon('awas', 's') + '<span>Server belum disiapkan. Jalankan <b>setup()</b> di Apps Script.</span></div>'; return; }
-      if (!k.googleClientId) { w.innerHTML = '<div class="catatan-box info">' + ikon('info', 's') + '<span>Login Google belum diaktifkan. Masuk dengan akses darurat, lalu isi Client ID di Pengaturan → Keamanan.</span></div>'; $('#darurat').open = true; return; }
-      App.pasangGoogle(k.googleClientId);
-    }).catch(function (er) { var w = $('#tombolGoogle'); if (w) w.innerHTML = '<div class="catatan-box bahaya">' + ikon('awas', 's') + '<span>' + F.esc(er.message) + '</span></div>'; });
+      if (!k.loginSandi) w.innerHTML = '<div class="catatan-box warn">' + ikon('awas', 's') + '<span>Backend masih versi ' + F.esc(k.versi || 'lama') + ': login kata sandi belum aktif. Masuk dengan akses darurat lalu perbarui backend.</span></div>';
+      if (k.googleClientId) { $('#blokGoogle').hidden = false; App.pasangGoogle(k.googleClientId); }
+    }).catch(function (er) { var w = $('#statusServer'); if (w) w.innerHTML = '<div class="catatan-box bahaya">' + ikon('awas', 's') + '<span>' + F.esc(er.message) + '</span></div>'; });
   },
   pasangGoogle: function (cid) {
     var jalan = function () {
@@ -100,7 +109,7 @@ var App = {
     for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) { lama = a[i] < b[i]; break; } }
     var boleh = Sesi.punya && Sesi.punya('superadmin administrator'), idServer = ((CFG.GAS_API_URL || '').match(/\/s\/([^/]+)\/exec/) || [, CFG.GAS_API_URL || '?'])[1];
     e.hidden = !(lama && boleh);
-    if (!e.hidden) e.innerHTML = ikon('awas', 's') + '<span><b>Backend masih versi ' + F.esc(v) + '</b>, sedangkan tampilan ini butuh minimal versi ' + SERVER_MIN + '. Fitur baru (mis. peran Admin) belum aktif. Ganti berkas backend di Apps Script, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>. Aplikasi ini terhubung ke server berakhiran <b>…' + F.esc(idServer.slice(-8)) + '</b>: pastikan sama dengan ID Penerapan di Kelola deployment.</span>';
+    if (!e.hidden) e.innerHTML = ikon('awas', 's') + '<span><b>Backend masih versi ' + F.esc(v) + '</b>, sedangkan tampilan ini butuh minimal versi ' + SERVER_MIN + '. Fitur baru (mis. login kata sandi) belum aktif. Ganti berkas backend di Apps Script, lalu <b>Deploy → Kelola deployment → ikon pensil → Versi baru → Deploy</b>. Aplikasi ini terhubung ke server berakhiran <b>…' + F.esc(idServer.slice(-8)) + '</b>: pastikan sama dengan ID Penerapan di Kelola deployment.</span>';
   },
   pasangShell: function (memuat) {
     var me = Sesi.me || {};
@@ -153,10 +162,21 @@ var App = {
     var me = Sesi.me || {}, b = Sesi.boot || {};
     Modal.buka({ judul: 'Akun', isi: '<div class="baris"><span class="avatar">' + F.esc(F.inisial(me.nama)) + '</span><div><b>' + F.esc(me.nama) + '</b><div class="redup">' + F.esc(me.email) + '</div></div></div>' +
       '<p class="redup kecil">Peran: ' + F.esc((b.me && b.me.peranLabel || []).join(', ')) + '</p>' +
-      '<p class="redup kecil">Aplikasi v' + F.esc(CFG.VERSI || '') + ' · server v' + F.esc(API.versiServer || b.versi || '-') + ' · respons terakhir ' + API.lastMs + ' ms</p>' +
+      '<p class="redup kecil">Aplikasi v' + F.esc(VERSI_APP) + ' · server v' + F.esc(API.versiServer || b.versi || '-') + ' · respons terakhir ' + API.lastMs + ' ms</p>' +
+      ((b.me || {}).darurat || me.id === 'darurat' ? '' : '<button class="btn lebar" id="btnSandi" style="margin-bottom:8px">' + ikon('kunci', 's') + ' Ganti kata sandi</button>') +
       (App.pasang ? '<button class="btn lebar" id="btnPasang">' + ikon('unduh', 's') + ' Pasang aplikasi di perangkat ini</button>' : ''),
       tombol: [{ label: ikon('segarkan', 's') + ' Muat ulang data', fn: function () { Data.hapusSemua(); Sesi.muatBoot().then(function () { App.gambarMenu(); App.isiPemilih(); Router.tampilkan(); }); } }, { label: ikon('keluar', 's') + ' Keluar', kelas: 'bahaya', fn: function (m) { m.tutup(); App.keluar(); return false; } }],
-      siap: function (m) { var bp = $('#btnPasang', m.el); if (bp) bp.onclick = function () { App.pasang.prompt(); App.pasang = null; m.tutup(); }; } });
+      siap: function (m) { var bp = $('#btnPasang', m.el); if (bp) bp.onclick = function () { App.pasang.prompt(); App.pasang = null; m.tutup(); }; var bs = $('#btnSandi', m.el); if (bs) bs.onclick = function () { m.tutup(); App.gantiSandi(); }; } });
+  },
+  gantiSandi: function () {
+    Modal.form({ judul: 'Ganti kata sandi', label: 'Simpan kata sandi',
+      isi: Form.f({ n: 'lama', l: 'Kata sandi sekarang', t: 'password', attr: ' autocomplete="current-password"', help: 'Kosongkan bila akun Anda belum pernah punya kata sandi.' }) +
+        Form.f({ n: 'baru', l: 'Kata sandi baru', t: 'password', w: 1, attr: ' autocomplete="new-password"', help: 'Minimal 6 karakter.' }) +
+        Form.f({ n: 'ulang', l: 'Ulangi kata sandi baru', t: 'password', w: 1, attr: ' autocomplete="new-password"' }),
+      kirim: function (d) {
+        if (d.baru !== d.ulang) return Promise.reject(new ApiError('VALIDATION', 'Kata sandi baru dan ulangannya tidak sama.', { ulang: 'Tidak sama' }));
+        return T('auth.gantiSandi', { lama: d.lama, baru: d.baru }).then(function () { Toast.tampil('Kata sandi diganti. Pakai kata sandi baru saat masuk berikutnya.', 'ok'); });
+      } });
   },
 
   /* ---------- setelah masuk: prefetch, polling, hangatkan ---------- */

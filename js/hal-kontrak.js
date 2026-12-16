@@ -18,7 +18,21 @@ var Kontrak = {
         Form.f({ n: 'periode_default', l: 'Periode progres default', t: 'select', v: k.periode_default || 1, op: [[1, '1 minggu'], [2, '2 minggu']] }) +
         Form.f({ n: 'dp_persen', l: 'Uang muka / DP (%)', v: k.dp_persen != null ? k.dp_persen : 0, angka: 1, help: 'Isi 0 bila tanpa DP. DP dikembalikan proporsional terhadap progres.' }) +
         Form.f({ n: 'retensi_persen', l: 'Retensi (%)', v: k.retensi_persen != null ? k.retensi_persen : (Sesi.boot.set.retensi_bawaan || 5), angka: 1 }) +
-        Form.f({ n: 'masa_pelihara_hari', l: 'Masa pemeliharaan (hari)', v: k.masa_pelihara_hari || 180, angka: 1 }) + '</div>',
+        Form.f({ n: 'masa_pelihara_hari', l: 'Masa pemeliharaan (hari)', v: k.masa_pelihara_hari || 180, angka: 1 }) +
+        Form.f({ n: 'pph_ditanggung', l: 'PPh ditanggung oleh', t: 'select', v: k.pph_ditanggung === 'pemilik' ? 'pemilik' : 'subkon', op: [['subkon', 'Subkontraktor (PPh dipotong dari pembayaran)'], ['pemilik', 'Pemilik pekerjaan (subkon terima penuh nilai kontrak)']], penuh: 1, help: 'Berlaku untuk pengajuan yang dibuat setelah disimpan. Pengajuan lama tidak berubah.' }) +
+        '<div class="field penuh" id="pratPph" aria-live="polite"></div></div>',
+      siap: function (m) {
+        var tp = (Sesi.boot.set || {}).tarif_pph || {}, el = function (n) { return $('[name="' + n + '"]', m.isi); };
+        var f = function () {
+          var nilai = F.angka(el('nilai').value) || 0, sb = sbs.filter(function (s) { return s.id === el('id_subkon').value; })[0] || {};
+          var t = +((tp[sb.jenis_pph] || {}).tarif) || 0, pph = Math.round(nilai * t / 100), pemilik = el('pph_ditanggung').value === 'pemilik';
+          $('#pratPph', m.isi).innerHTML = !nilai ? '' : '<div class="catatan-box ' + (pemilik ? 'ok' : 'info') + '">' + ikon(pemilik ? 'cek' : 'info', 's') + '<span>' + (pemilik
+            ? 'Subkon menerima <b>penuh ' + F.rp(nilai) + '</b> sesuai nilai kontrak. PPh ' + F.angP(t, 2) + '% ≈ <b>' + F.rp(pph) + '</b> ditanggung pemilik pekerjaan (di luar nilai kontrak, tidak dipotong).'
+            : 'Subkon menerima ±<b>' + F.rp(nilai - pph) + '</b> setelah PPh ' + F.angP(t, 2) + '% ≈ ' + F.rp(pph) + ' dipotong dari pembayaran. Nilai kontrak tetap ' + F.rp(nilai) + '.') + '</span></div>';
+        };
+        ['nilai', 'id_subkon', 'pph_ditanggung'].forEach(function (n) { el(n).addEventListener('input', f); el(n).addEventListener('change', f); });
+        f();
+      },
       kirim: function (d) { d.id = k.id; return T('kontrak.simpan', L(d)).then(function (r) { Toast.tampil('Kontrak tersimpan', 'ok'); if (!k.id) Router.ke('#/kontrak/' + r.id); else Router.muatUlang(); }); } });
   },
   formItem: function (idK, it, addendum) {
@@ -133,7 +147,7 @@ Router.daftar('kontrak', {
         (admin ? '<button class="btn" data-aksi="edit">' + ikon('edit', 's') + ' Ubah</button>' + (+k.dp_persen > 0 && !d.pengajuan.some(function (p) { return p.jenis === 'DP' && p.status !== 'BATAL'; }) ? '<button class="btn aksen" data-aksi="ajuDp">' + ikon('uang', 's') + ' Ajukan uang muka</button>' : '') +
           (rk.progres >= 100 && !d.pengajuan.some(function (p) { return p.jenis === 'RETENSI' && p.status !== 'BATAL'; }) ? '<button class="btn" data-aksi="ajuRet">' + ikon('uang', 's') + ' Lepas retensi</button>' : '') : '') + '</div></div>';
       var info = '<div class="grid g4" style="margin-bottom:20px">' +
-        '<div class="kartu kpi"><span class="redup">Nilai kontrak' + (+k.addendum_ke ? ' (addendum ' + k.addendum_ke + ')' : '') + '</span><span class="nilai" style="font-size:22px">' + F.rp(k.nilai) + '</span><span class="ket">DP ' + F.angP(k.dp_persen) + '% · Retensi ' + F.angP(k.retensi_persen) + '% · ' + F.esc(d.pph_label || (d.subkon || {}).jenis_pph || '') + '</span></div>' +
+        '<div class="kartu kpi"><span class="redup">Nilai kontrak' + (+k.addendum_ke ? ' (addendum ' + k.addendum_ke + ')' : '') + '</span><span class="nilai" style="font-size:22px">' + F.rp(k.nilai) + '</span><span class="ket"><span>DP ' + F.angP(k.dp_persen) + '% · Retensi ' + F.angP(k.retensi_persen) + '% · ' + F.esc(d.pph_label || (d.subkon || {}).jenis_pph || '') + (k.pph_ditanggung === 'pemilik' ? ' · <b>PPh ≈ ' + F.rp(Math.round(+k.nilai * (+(((Sesi.boot.set || {}).tarif_pph || {})[(d.subkon || {}).jenis_pph] || {}).tarif || 0) / 100)) + ' ditanggung pemilik</b>, subkon terima penuh' : ' · PPh dipotong dari pembayaran') + '</span></span></div>' +
         '<div class="kartu kpi"><span class="redup">Progres s.d. ini</span><span class="nilai" style="font-size:22px">' + F.pct(rk.progres) + '</span>' + UI.bilah(rk.progres) + '</div>' +
         '<div class="kartu kpi"><span class="redup">Nilai progres</span><span class="nilai" style="font-size:22px">' + F.rp(rk.nilai_kum) + '</span><span class="ket">' + (rk.minggu ? 'Minggu ke-' + rk.minggu : 'Belum ada progres') + '</span></div>' +
         '<div class="kartu kpi"><span class="redup">Dibayar (bruto)</span><span class="nilai" style="font-size:22px">' + F.rp(rk.dibayar) + '</span><span class="ket">' + d.pengajuan.length + ' pengajuan</span></div></div>';

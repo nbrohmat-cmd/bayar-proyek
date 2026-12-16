@@ -1,7 +1,7 @@
 /* hal-laporan.js — Laporan: rekap pembayaran per kontrak, upah harian, PPh dipotong, progres. Semua bisa diekspor ke Excel. */
 'use strict';
 var Laporan = {
-  TAB: [['pembayaran', 'Pembayaran Subkon'], ['harian', 'Upah Harian'], ['pph', 'PPh Dipotong'], ['progres', 'Progres Kontrak']],
+  TAB: [['pembayaran', 'Pembayaran Subkon'], ['harian', 'Upah Harian'], ['pph', 'PPh Subkon & Harian'], ['progres', 'Progres Kontrak']],
   saring: function () { return HST.lap = HST.lap || { dari: F.tambahHari(F.hariIni(), -90), sampai: F.hariIni(), masa: '' }; },
   payload: function (jenis) {
     var s = Laporan.saring(), p = { jenis: jenis };
@@ -47,7 +47,7 @@ Router.daftar('laporan', {
     if (!d.length) return { html: '<section class="kartu kartu-isi">' + UI.kosong('Belum ada kontrak', 'Laporan terisi setelah kontrak dibuat dan pembayaran dilakukan.') + '</section>' };
     var J = function (f) { return Laporan.jumlah(d, f); };
     var html = Laporan.kpi([['Nilai kontrak', F.rpS(J('nilai')), d.length + ' kontrak'], ['Dibayar (bruto)', F.rpS(J('dibayar_bruto')), F.pct(J('nilai') ? J('dibayar_bruto') / J('nilai') * 100 : 0, 1) + ' dari nilai kontrak'],
-      ['Ditransfer', F.rpS(J('ditransfer')), 'PPh dipotong ' + F.rpS(J('pph'))], ['Sisa kontrak', F.rpS(J('sisa_kontrak')), 'Retensi tertahan ' + F.rpS(J('retensi_tertahan'))]]) +
+      ['Ditransfer', F.rpS(J('ditransfer')), 'PPh ' + F.rpS(J('pph'))], ['Sisa kontrak', F.rpS(J('sisa_kontrak')), 'Retensi tertahan ' + F.rpS(J('retensi_tertahan'))]]) +
       UI.kartu('Rekap Pembayaran per Kontrak', 'Hanya pengajuan yang sudah ditransfer (Dibayar / Dokumen terbit) yang dihitung', '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>No. SPK / Subkon</th><th class="sembunyi-hp">Proyek</th><th class="n">Nilai Kontrak</th><th class="n">Progres</th><th class="n sembunyi-hp">Termin</th><th class="n">Dibayar Bruto</th><th class="n sembunyi-hp">PPh</th><th class="n sembunyi-hp">Ditransfer</th><th class="n sembunyi-hp">Sisa DP</th><th class="n sembunyi-hp">Retensi</th><th class="n">Sisa Kontrak</th></tr></thead><tbody>' +
         d.map(function (r) { return '<tr><td><b>' + F.esc(r.no_spk) + '</b><div class="redup kecil">' + F.esc(r.subkon) + '</div></td><td class="sembunyi-hp">' + F.esc(r.proyek) + '</td><td class="n">' + F.rp(r.nilai) + '</td><td class="n">' + F.pct(r.progres, 1) + '</td><td class="n sembunyi-hp">' + r.termin + '</td><td class="n">' + F.rp(r.dibayar_bruto) + '</td><td class="n sembunyi-hp">' + F.rp(r.pph) + '</td><td class="n sembunyi-hp">' + F.rp(r.ditransfer) + '</td><td class="n sembunyi-hp">' + F.rp(r.dp_tersisa) + '</td><td class="n sembunyi-hp">' + F.rp(r.retensi_tertahan) + '</td><td class="n tebal">' + F.rp(r.sisa_kontrak) + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><th>Total</th><th class="sembunyi-hp"></th><th class="n">' + F.rp(J('nilai')) + '</th><th></th><th class="sembunyi-hp"></th><th class="n">' + F.rp(J('dibayar_bruto')) + '</th><th class="n sembunyi-hp">' + F.rp(J('pph')) + '</th><th class="n sembunyi-hp">' + F.rp(J('ditransfer')) + '</th><th class="n sembunyi-hp">' + F.rp(J('dp_tersisa')) + '</th><th class="n sembunyi-hp">' + F.rp(J('retensi_tertahan')) + '</th><th class="n">' + F.rp(J('sisa_kontrak')) + '</th></tr></tfoot></table></div>');
@@ -70,15 +70,15 @@ Router.daftar('laporan', {
       d.pekerja.map(function (w) { return [w.nama, w.kelompok, w.hari, w.jam_lembur, w.upah_pokok, w.uang_makan, w.upah_lembur, w.bruto, w.pph, w.diterima]; }), 'Upah per pekerja'] };
   },
   pph: function (d) {
-    if (!d.length) return { html: '<section class="kartu kartu-isi">' + UI.kosong('Belum ada PPh dipotong', 'PPh tercatat saat pengajuan sudah ditransfer.') + '</section>' };
+    if (!d.length) return { html: '<section class="kartu kartu-isi">' + UI.kosong('Belum ada PPh', 'PPh tercatat saat pengajuan sudah ditransfer.') + '</section>' };
     var perMasa = {};
     d.forEach(function (b) { var m = perMasa[b.masa] = perMasa[b.masa] || { dpp: 0, pph: 0, n: 0 }; m.dpp += b.dpp; m.pph += b.pph; m.n++; });
-    var html = Laporan.kpi([['Bukti potong', d.length, Object.keys(perMasa).length + ' masa pajak'], ['DPP (bruto)', F.rpS(Laporan.jumlah(d, 'dpp')), ''], ['PPh dipotong', F.rpS(Laporan.jumlah(d, 'pph')), 'Untuk disetor & dilaporkan']]) +
-      UI.kartu('Rincian PPh Dipotong', 'Subkon: tarif sesuai jenis PPh. Pekerja harian: PPh 21 TER harian per orang.', '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Masa</th><th>No. Pengajuan</th><th>Penerima</th><th class="sembunyi-hp">NPWP / NIK</th><th class="sembunyi-hp">Jenis PPh</th><th class="n sembunyi-hp">Tarif</th><th class="n">DPP</th><th class="n">PPh</th></tr></thead><tbody>' +
-        d.map(function (b) { return '<tr><td>' + F.esc(b.masa) + '</td><td>' + F.esc(b.no) + '</td><td><b>' + F.esc(b.penerima) + '</b></td><td class="sembunyi-hp">' + F.esc(b.npwp || '-') + '</td><td class="sembunyi-hp kecil">' + F.esc(b.jenis_pph) + '</td><td class="n sembunyi-hp">' + (b.tarif === '' ? '-' : F.angP(b.tarif, 2) + '%') + '</td><td class="n">' + F.rp(b.dpp) + '</td><td class="n tebal">' + F.rp(b.pph) + '</td></tr>'; }).join('') +
-        '</tbody><tfoot><tr><th colspan="3">Total</th><th class="sembunyi-hp" colspan="3"></th><th class="n">' + F.rp(Laporan.jumlah(d, 'dpp')) + '</th><th class="n">' + F.rp(Laporan.jumlah(d, 'pph')) + '</th></tr></tfoot></table></div>');
-    return { html: html, ekspor: ['Laporan-PPh-' + (Laporan.saring().masa || 'semua') + '.xlsx', ['Masa', 'No. Pengajuan', 'Tgl Transfer', 'Penerima', 'NPWP/NIK', 'Jenis PPh', 'Tarif %', 'DPP', 'PPh'],
-      d.map(function (b) { return [b.masa, b.no, b.tgl, b.penerima, b.npwp, b.jenis_pph, b.tarif, b.dpp, b.pph]; }), 'PPh'] };
+    var html = Laporan.kpi([['Bukti potong', d.length, Object.keys(perMasa).length + ' masa pajak'], ['DPP (bruto)', F.rpS(Laporan.jumlah(d, 'dpp')), ''], ['Total PPh', F.rpS(Laporan.jumlah(d, 'pph')), 'Untuk disetor & dilaporkan' + (d.some(function (b) { return b.ditanggung === 'Pemilik pekerjaan'; }) ? ' · ditanggung pemilik ' + F.rpS(Laporan.jumlah(d.filter(function (b) { return b.ditanggung === 'Pemilik pekerjaan'; }), 'pph')) : '')]]) +
+      UI.kartu('Rincian PPh', 'Subkon: tarif sesuai jenis PPh, dipotong atau ditanggung pemilik sesuai kontrak. Pekerja harian: PPh 21 TER harian per orang.', '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Masa</th><th>No. Pengajuan</th><th>Penerima</th><th class="sembunyi-hp">NPWP / NIK</th><th class="sembunyi-hp">Jenis PPh</th><th class="n sembunyi-hp">Tarif</th><th class="sembunyi-hp">Ditanggung</th><th class="n">DPP</th><th class="n">PPh</th></tr></thead><tbody>' +
+        d.map(function (b) { return '<tr><td>' + F.esc(b.masa) + '</td><td>' + F.esc(b.no) + '</td><td><b>' + F.esc(b.penerima) + '</b></td><td class="sembunyi-hp">' + F.esc(b.npwp || '-') + '</td><td class="sembunyi-hp kecil">' + F.esc(b.jenis_pph) + '</td><td class="n sembunyi-hp">' + (b.tarif === '' ? '-' : F.angP(b.tarif, 2) + '%') + '</td><td class="sembunyi-hp kecil">' + (b.ditanggung === 'Pemilik pekerjaan' ? '<span class="pill oranye">Pemilik</span>' : F.esc(b.ditanggung || 'Dipotong')) + '</td><td class="n">' + F.rp(b.dpp) + '</td><td class="n tebal">' + F.rp(b.pph) + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><th colspan="3">Total</th><th class="sembunyi-hp" colspan="4"></th><th class="n">' + F.rp(Laporan.jumlah(d, 'dpp')) + '</th><th class="n">' + F.rp(Laporan.jumlah(d, 'pph')) + '</th></tr></tfoot></table></div>');
+    return { html: html, ekspor: ['Laporan-PPh-' + (Laporan.saring().masa || 'semua') + '.xlsx', ['Masa', 'No. Pengajuan', 'Tgl Transfer', 'Penerima', 'NPWP/NIK', 'Jenis PPh', 'Tarif %', 'Ditanggung', 'DPP', 'PPh'],
+      d.map(function (b) { return [b.masa, b.no, b.tgl, b.penerima, b.npwp, b.jenis_pph, b.tarif, b.ditanggung || 'Dipotong', b.dpp, b.pph]; }), 'PPh'] };
   },
   progres: function (d) {
     if (!d.length) return { html: '<section class="kartu kartu-isi">' + UI.kosong('Belum ada kontrak', '') + '</section>' };

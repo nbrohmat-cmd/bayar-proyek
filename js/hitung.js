@@ -31,21 +31,31 @@ var Hitung = (function () {
     var bayar = hak - sudah;
     var kembaliIni = kembaliDp - bulat(o.kembali_dp_lalu);
     var pph = bulat((Number(o.pph_tarif) || 0) / 100 * bayar);
-    var kelipatan = Number(o.bulat_ke) || 1000;
-    var transfer = Math.floor((bayar - pph) / kelipatan) * kelipatan;
+    var kelipatan = Number(o.bulat_ke) || 1000, oleh = pphOleh(o.pph_ditanggung);
+    /* PPh ditanggung pemilik pekerjaan: subkon menerima bruto penuh, PPh dibayar terpisah oleh pemilik. */
+    var transfer = Math.floor((oleh === 'pemilik' ? bayar : bayar - pph) / kelipatan) * kelipatan;
     return {
       k: K, dp_persen: dpP, dp_nilai: bulat(dpP / 100 * K), p: r6(P), nilai_progres: nilai, kembali_dp: kembaliDp,
       retensi_persen: retP, retensi: retensi, hak_bayar: hak, sudah_dibayar: sudah, bayar_bruto: bayar,
-      kembali_dp_ini: kembaliIni, pph_tarif: Number(o.pph_tarif) || 0, pph: pph, ditransfer: transfer
+      kembali_dp_ini: kembaliIni, pph_tarif: Number(o.pph_tarif) || 0, pph: pph, pph_ditanggung: oleh, ditransfer: transfer
     };
   }
 
   /* Pengajuan uang muka (DP) atau pelepasan retensi: bruto langsung, dipotong PPh saat dicairkan. */
-  function sekaligus(bruto, pphTarif, kelipatan) {
+  function sekaligus(bruto, pphTarif, kelipatan, ditanggung) {
     bruto = bulat(bruto); kelipatan = Number(kelipatan) || 1000;
-    var pph = bulat((Number(pphTarif) || 0) / 100 * bruto);
-    return { bayar_bruto: bruto, pph_tarif: Number(pphTarif) || 0, pph: pph, ditransfer: Math.floor((bruto - pph) / kelipatan) * kelipatan };
+    var pph = bulat((Number(pphTarif) || 0) / 100 * bruto), oleh = pphOleh(ditanggung);
+    return { bayar_bruto: bruto, pph_tarif: Number(pphTarif) || 0, pph: pph, pph_ditanggung: oleh, ditransfer: Math.floor((oleh === 'pemilik' ? bruto : bruto - pph) / kelipatan) * kelipatan };
   }
+  /* Realisasi: nilai yang benar-benar ditransfer berbeda dari hasil hitung → bruto & PPh dihitung balik dari transfer. */
+  function realisasi(transfer, pphTarif, ditanggung) {
+    var t = Number(pphTarif) || 0, tr = bulat(transfer), bruto, pph;
+    if (pphOleh(ditanggung) === 'pemilik') { bruto = tr; pph = bulat(t / 100 * tr); }
+    else { bruto = t < 100 ? bulat(tr / (1 - t / 100)) : tr; pph = bruto - tr; }
+    return { bayar_bruto: bruto, pph: pph, ditransfer: tr };
+  }
+  /* 'subkon' (bawaan: PPh dipotong dari pembayaran) atau 'pemilik' (PPh ditanggung pemilik pekerjaan) */
+  function pphOleh(v) { return v === 'pemilik' ? 'pemilik' : 'subkon'; }
 
   /* Upah lembur satu hari. mode 'datar' = jam × (gaji/8); 'kepmenaker' = 1,5× jam pertama, 2× berikutnya. */
   function upahLembur(gaji, jam, set) {
@@ -81,6 +91,6 @@ var Hitung = (function () {
     return r;
   }
 
-  return { bulat: bulat, r6: r6, bobotItem: bobotItem, progresItem: progresItem, termin: termin, sekaligus: sekaligus, upahLembur: upahLembur, pphHarian: pphHarian, upahPekerja: upahPekerja };
+  return { bulat: bulat, r6: r6, bobotItem: bobotItem, progresItem: progresItem, termin: termin, sekaligus: sekaligus, pphOleh: pphOleh, realisasi: realisasi, upahLembur: upahLembur, pphHarian: pphHarian, upahPekerja: upahPekerja };
 })();
 if (typeof module !== 'undefined') module.exports = Hitung;

@@ -318,3 +318,4 @@ dl.dl dt { color: var(--redup); } dl.dl dd { margin: 0; font-weight: 500; }
 .layar-awal { min-height: 100vh; display: grid; place-items: center; background: var(--bg, #F4F6F9); }
 .layar-awal .logo-ikon { width: 56px; height: 56px; border-radius: 14px; background: #1B2A41; animation: denyut 1.2s ease-in-out infinite; }
 @keyframes denyut { 50% { opacity: .55; transform: scale(.94); } }
+input[data-sandi], input[type=password] { font-feature-settings: "calt" 0, "liga" 0; font-variant-ligatures: none; }
