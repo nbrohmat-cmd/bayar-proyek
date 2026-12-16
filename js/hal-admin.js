@@ -59,7 +59,7 @@ Router.daftar('master', {
   judul: 'Proyek & Subkon',
   muat: function () { return [['master.data', L({})]]; },
   render: function (ctx) {
-    var tab = ctx.q.tab || HST.masterTab || 'proyek', st = HST.master = HST.master || { cari: '' };
+    var tab = ctx.q.tab || HST.masterTab || 'proyek', st = HST.master = HST.master || { cari: '' }, bolehSk = Sesi.punya('admin superadmin');
     return Q('master.data', L({})).then(function (d) {
       if (ctx.basi()) return;
       App.judul('Proyek & Subkontraktor', 'Data induk ' + Sesi.namaPt());
@@ -72,11 +72,11 @@ Router.daftar('master', {
       } else {
         var sk = d.subkon.filter(function (r) { return cocok(r.nama + ' ' + r.npwp + ' ' + r.hp); });
         isi = sk.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Nama</th><th class="sembunyi-hp">Jenis</th><th class="sembunyi-hp">NPWP</th><th>Jenis PPh</th><th class="sembunyi-hp">WhatsApp</th><th>Status</th></tr></thead><tbody>' +
-          sk.map(function (r) { var t = tp[r.jenis_pph] || {}; return '<tr class="klik" data-aksi="ubahSk" data-id="' + r.id + '"><td><div class="sel-nama"><span class="inisial">' + F.esc(F.inisial(r.nama)) + '</span><b>' + F.esc(r.nama) + '</b></div></td><td class="sembunyi-hp">' + (r.jenis === 'pribadi' ? 'Orang pribadi' : 'Badan usaha') + (benar(r.pkp) ? ' · PKP' : '') + '</td><td class="sembunyi-hp">' + F.esc(r.npwp || '-') + '</td><td><span class="pill biru">' + F.angP(t.tarif || 0, 2) + '%</span> <span class="kecil redup sembunyi-hp">' + F.esc(r.jenis_pph) + '</span></td><td class="sembunyi-hp">' + F.esc(r.hp || '-') + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          sk.map(function (r) { var t = tp[r.jenis_pph] || {}; return '<tr' + (bolehSk ? ' class="klik" data-aksi="ubahSk" data-id="' + r.id + '"' : '') + '><td><div class="sel-nama"><span class="inisial">' + F.esc(F.inisial(r.nama)) + '</span><b>' + F.esc(r.nama) + '</b></div></td><td class="sembunyi-hp">' + (r.jenis === 'pribadi' ? 'Orang pribadi' : 'Badan usaha') + (benar(r.pkp) ? ' · PKP' : '') + '</td><td class="sembunyi-hp">' + F.esc(r.npwp || '-') + '</td><td><span class="pill biru">' + F.angP(t.tarif || 0, 2) + '%</span> <span class="kecil redup sembunyi-hp">' + F.esc(r.jenis_pph) + '</span></td><td class="sembunyi-hp">' + F.esc(r.hp || '-') + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
           : UI.kosong('Belum ada subkontraktor', 'Tambahkan subkontraktor sebelum membuat kontrak.');
       }
       ctx.el.innerHTML = '<div class="tabs"><button data-aksi="tab" data-t="proyek" class="' + (tab === 'proyek' ? 'aktif' : '') + '">Proyek (' + d.proyek.length + ')</button><button data-aksi="tab" data-t="subkon" class="' + (tab === 'subkon' ? 'aktif' : '') + '">Subkontraktor (' + d.subkon.length + ')</button></div>' +
-        '<div class="baris antara" style="margin-bottom:14px"><label class="cari">' + ikon('cari', 's') + '<input data-ketik="cari" placeholder="Cari…" value="' + F.esc(st.cari) + '"></label><button class="btn utama" data-aksi="tambah">' + ikon('tambah', 's') + (tab === 'proyek' ? ' Tambah proyek' : ' Tambah subkon') + '</button></div>' +
+        '<div class="baris antara" style="margin-bottom:14px"><label class="cari">' + ikon('cari', 's') + '<input data-ketik="cari" placeholder="Cari…" value="' + F.esc(st.cari) + '"></label>' + (tab === 'proyek' || bolehSk ? '<button class="btn utama" data-aksi="tambah">' + ikon('tambah', 's') + (tab === 'proyek' ? ' Tambah proyek' : ' Tambah subkon') + '</button>' : '') + '</div>' +
         '<section class="kartu">' + isi + '</section>';
       var cari = function (arr, id) { return arr.filter(function (x) { return x.id === id; })[0]; };
       ctx.aksi('tab', function (el) { HST.masterTab = el.getAttribute('data-t'); Router.ke('#/master?tab=' + HST.masterTab); });
@@ -90,6 +90,7 @@ Router.daftar('master', {
 
 /* ============================ PENGATURAN (SUPER ADMIN) ============================ */
 var Atur = {
+  tab: function (q) { var t = q.tab || HST.aturTab || 'aturan'; return Sesi.punya('superadmin') ? t : 'pengguna'; },
   TAB: [['aturan', 'Aturan Hitung'], ['keamanan', 'Keamanan & Notifikasi'], ['perusahaan', 'Perusahaan'], ['pengguna', 'Pengguna & Akses'], ['antrean', 'Antrean Notifikasi'], ['log', 'Log Aktivitas'], ['migrasi', 'Migrasi Data']],
   lingkup: function () { return HST.aturLingkup || ''; },
   simpan: function (kunci, nilai, hapus) {
@@ -192,24 +193,24 @@ var Atur = {
 
 Router.daftar('pengaturan', {
   judul: 'Pengaturan',
-  muat: function (q) { var t = q.tab || HST.aturTab || 'aturan'; return t === 'aturan' || t === 'keamanan' ? [['pengaturan.data', { id_perusahaan: Atur.lingkup() }]] : t === 'antrean' ? [['notif.antrean', {}]] : t === 'migrasi' ? [] : [['admin.data', {}]]; },
+  muat: function (q) { var t = Atur.tab(q); return t === 'aturan' || t === 'keamanan' ? [['pengaturan.data', { id_perusahaan: Atur.lingkup() }]] : t === 'antrean' ? [['notif.antrean', {}]] : t === 'migrasi' ? [] : [['admin.data', {}]]; },
   render: function (ctx) {
-    var tab = ctx.q.tab || HST.aturTab || 'aturan';
+    var tab = Atur.tab(ctx.q), sa = Sesi.punya('superadmin');
     var muat = this.muat({ tab: tab });
     return Promise.all(muat.map(function (x) { return Q(x[0], x[1]); })).then(function (h) {
       if (ctx.basi()) return;
       var d = h[0], isi = '';
-      App.judul('Pengaturan', 'Khusus Super Admin');
+      App.judul('Pengaturan', sa ? 'Khusus Super Admin' : 'Pengguna & Akses (Admin)');
       if (tab === 'aturan') isi = Atur.aturan(d);
       else if (tab === 'keamanan') isi = Atur.keamanan(d);
       else if (tab === 'perusahaan') isi = '<div class="baris" style="justify-content:flex-end;margin-bottom:14px"><button class="btn utama" data-aksi="tambahPt">' + ikon('tambah', 's') + ' Tambah perusahaan</button></div><section class="kartu">' +
         (d.perusahaan.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Nama</th><th class="sembunyi-hp">NPWP</th><th class="sembunyi-hp">Alamat</th><th>Status</th></tr></thead><tbody>' + d.perusahaan.map(function (p) { return '<tr class="klik" data-aksi="ubahPt" data-id="' + p.id + '"><td><div class="sel-nama"><span class="inisial o">' + F.esc(F.inisial(p.nama)) + '</span><b>' + F.esc(p.nama) + '</b></div></td><td class="sembunyi-hp">' + F.esc(p.npwp || '-') + '</td><td class="sembunyi-hp">' + F.esc(p.alamat || '-') + '</td><td>' + (benar(p.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada perusahaan', 'Tambahkan perusahaan pertama.')) + '</section>';
       else if (tab === 'pengguna') {
         var namaPt = {}; d.perusahaan.forEach(function (p) { namaPt[p.id] = p.nama; });
-        isi = '<div class="catatan-box info" style="margin-bottom:14px">' + ikon('info', 's') + '<span>Pengguna masuk dengan akun Google sesuai email yang didaftarkan di sini. Email yang tidak terdaftar akan ditolak.</span></div>' +
+        isi = '<div class="catatan-box info" style="margin-bottom:14px">' + ikon('info', 's') + '<span>Pengguna masuk dengan akun Google sesuai email yang didaftarkan di sini. Email yang tidak terdaftar akan ditolak.' + (sa ? '' : ' Sebagai Admin, Anda bisa menambah dan mengubah pengguna, tetapi akun Super Admin terkunci dan peran Super Admin tidak bisa diberikan.') + '</span></div>' +
           '<div class="baris" style="justify-content:flex-end;margin-bottom:14px"><button class="btn utama" data-aksi="tambahU">' + ikon('tambah', 's') + ' Tambah pengguna</button></div><section class="kartu">' +
           (d.pengguna.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Nama / Email</th><th>Peran</th><th class="sembunyi-hp">Perusahaan</th><th class="sembunyi-hp">Login terakhir</th><th>Status</th></tr></thead><tbody>' +
-            d.pengguna.map(function (u) { return '<tr class="klik" data-aksi="ubahU" data-id="' + u.id + '"><td><b>' + F.esc(u.nama) + '</b><div class="redup kecil">' + F.esc(u.email) + '</div></td><td>' + String(u.peran || '').split(',').filter(String).map(function (p) { return '<span class="pill ' + (p === 'superadmin' ? 'oranye' : 'biru') + '" style="margin:1px">' + F.esc(d.peran[p] || p) + '</span>'; }).join(' ') + '</td>' +
+            d.pengguna.map(function (u) { return '<tr' + (u.terkunci ? ' title="Akun Super Admin hanya bisa diubah oleh Super Admin"' : ' class="klik" data-aksi="ubahU" data-id="' + u.id + '"') + '><td><b>' + F.esc(u.nama) + '</b><div class="redup kecil">' + F.esc(u.email) + '</div></td><td>' + String(u.peran || '').split(',').filter(String).map(function (p) { return '<span class="pill ' + (p === 'superadmin' ? 'oranye' : 'biru') + '" style="margin:1px">' + F.esc(d.peran[p] || (p === 'superadmin' ? 'Super Admin' : p)) + '</span>'; }).join(' ') + (u.terkunci ? ' ' + ikon('kunci', 's') : '') + '</td>' +
               '<td class="sembunyi-hp kecil">' + (u.cakupan === 'semua' ? 'Semua perusahaan' : String(u.perusahaan || '').split(',').filter(String).map(function (id) { return F.esc(namaPt[id] || id); }).join(', ') || '-') + '</td><td class="sembunyi-hp kecil">' + F.tgl(u.login_terakhir) + '</td><td>' + (benar(u.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada pengguna', '')) + '</section>';
       } else if (tab === 'log') isi = UI.kartu('Log Aktivitas', '300 kejadian terakhir', d.log.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th class="sembunyi-hp">Detail</th></tr></thead><tbody>' +
           d.log.map(function (l) { return '<tr><td class="kecil" style="white-space:nowrap">' + F.tgl(l.waktu) + '</td><td class="kecil">' + F.esc(l.email) + '</td><td><span class="pill ' + (/DARURAT/.test(l.aksi) ? 'merah' : '') + '">' + F.esc(l.aksi) + '</span></td><td class="sembunyi-hp kecil redup">' + F.esc(String(l.detail || l.ref || '').slice(0, 140)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada log', ''));
@@ -217,12 +218,12 @@ Router.daftar('pengaturan', {
           d.map(function (a) { var w = a.status === 'Terkirim' ? 'hijau' : a.status === 'Gagal' ? 'merah' : 'kuning'; return '<tr><td class="kecil" style="white-space:nowrap">' + F.tgl(a.dibuat) + '</td><td><span class="pill">' + F.esc(a.kanal) + '</span></td><td class="kecil">' + F.esc(a.tujuan) + '</td><td class="sembunyi-hp kecil redup">' + F.esc(a.subjek || a.pesan) + (a.error ? '<div class="merah">' + F.esc(String(a.error).slice(0, 120)) + '</div>' : '') + '</td><td><span class="pill dot ' + w + '">' + F.esc(a.status) + '</span>' + (a.coba ? '<div class="kecil redup">' + a.coba + '× coba</div>' : '') + '</td><td>' + (a.status === 'Gagal' ? '<button class="btn kecil" data-aksi="ulangN" data-id="' + a.id + '">Ulang</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Antrean kosong', ''),
           '<button class="btn kecil" data-aksi="kuras">' + ikon('kirim', 's') + ' Proses sekarang</button>');
       else if (tab === 'migrasi') isi = Atur.migrasi();
-      ctx.el.innerHTML = '<div class="tabs" style="overflow-x:auto">' + Atur.TAB.map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'aktif' : '') + '" style="white-space:nowrap">' + t[1] + '</button>'; }).join('') + '</div>' + isi;
+      ctx.el.innerHTML = '<div class="tabs" style="overflow-x:auto">' + Atur.TAB.filter(function (t) { return sa || t[0] === 'pengguna'; }).map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (t[0] === tab ? 'aktif' : '') + '" style="white-space:nowrap">' + t[1] + '</button>'; }).join('') + '</div>' + isi;
       var cari = function (arr, id) { return arr.filter(function (x) { return x.id === id; })[0]; };
       var formDari = function (el) { return el.closest('form'); };
       var tulis = function (el, pr) { var f = formDari(el); if (f) Form.bersih(f); el.classList.add('sibuk'); return pr.then(function (x) { el.classList.remove('sibuk'); return x; }, function (er) { el.classList.remove('sibuk'); if (f) Form.galat(f, er); else Toast.galat(er); }); };
       ctx.aksi('tab', function (el) { HST.aturTab = el.getAttribute('data-t'); Router.ke('#/pengaturan?tab=' + HST.aturTab); });
-      Data.prefetch([['pengaturan.data', { id_perusahaan: Atur.lingkup() }], ['admin.data', {}], ['notif.antrean', {}]]);
+      Data.prefetch(sa ? [['pengaturan.data', { id_perusahaan: Atur.lingkup() }], ['admin.data', {}], ['notif.antrean', {}]] : [['admin.data', {}]]);
       /* aturan hitung */
       ctx.aksi('lingkup', function (el) { HST.aturLingkup = el.value; Router.tampilkan({ redup: true }); });
       ctx.aksi('simpanK', function (el) {

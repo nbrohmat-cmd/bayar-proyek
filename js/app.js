@@ -1,3 +1,5 @@
+/* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
+var VERSI_APP = '1.1.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -35,7 +37,7 @@ var App = {
       '<details id="darurat"><summary class="redup kecil" style="cursor:pointer">Masuk dengan akses darurat (super admin)</summary>' +
       '<form class="form" id="formDarurat" style="margin-top:12px">' + Form.f({ n: 'username', l: 'Nama pengguna', v: 'darurat', attr: ' autocomplete="username"' }) +
       Form.f({ n: 'sandi', l: 'Kata sandi', t: 'password', attr: ' autocomplete="current-password"' }) + '<div class="galat-umum"></div><button class="btn utama lebar" type="submit">Masuk</button></form></details>' +
-      '<p class="redup kecil" style="margin:18px 0 0">Versi ' + F.esc(CFG.VERSI || '1.0.0') + '</p></div></div></div>' +
+      '<p class="redup kecil" style="margin:18px 0 0">Versi ' + F.esc(VERSI_APP) + '</p></div></div></div>' +
       '<div id="toast"></div>';
     $('#toast') || document.body.insertAdjacentHTML('beforeend', '<div id="toast"></div>');
     if (location.hash === '#darurat' || location.hash === '#/darurat') $('#darurat').open = true;
