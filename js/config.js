@@ -1,5 +1,5 @@
 /* config.js — satu-satunya berkas yang perlu diubah saat pemasangan. */
 window.CONFIG = {
-  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbyZS5zyAGOuVKJ8TdLMLBTGDNyZYWE56uU2plAG83dRSuhuTAqtg7viHOd91CXROU8W/exec',
-  VERSI: '1.0.0'
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxpJ2ffHnTrQFrwupPuuXmg-F-6n64iHpl8Kx9JwbjEJsJL6SqGl8xfPsCp5fbFNeGO/exec',
+  VERSI: '1.1.0'
 };
