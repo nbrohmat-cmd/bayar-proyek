@@ -71,6 +71,21 @@ svg.i.s { width: 16px; height: 16px; }
 .pengguna { display: flex; align-items: center; gap: 10px; padding-left: 12px; border-left: 1px solid var(--garis); cursor: pointer; background: none; border-top: 0; border-right: 0; border-bottom: 0; text-align: left; }
 .avatar { width: 38px; height: 38px; border-radius: 10px; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .pengguna b { display: block; font-size: 14px; } .pengguna small { color: var(--redup); font-size: 12px; }
+/* v1.1.1 — bilah atas: judul tidak terjepit, nama perusahaan/proyek panjang dipotong "…" (satu baris) */
+.topbar .judul { flex: 1 1 180px; min-width: 150px; }
+.topbar .judul small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .pemilih-bungkus { flex: 0 1 470px; min-width: 0; }
+.pemilih { flex: 1 1 0; min-width: 0; max-width: 240px; }
+.pemilih svg { flex: none; }
+.pemilih select { flex: 1; width: 100%; max-width: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.topbar > .ikon-btn, .topbar > .pengguna { flex: none; }
+.pengguna > div { min-width: 0; max-width: 150px; }
+.pengguna b, .pengguna small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1240px) and (min-width: 761px) {
+  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .topbar .pemilih-bungkus { order: 5; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pemilih { max-width: none; height: 40px; }
+}
 #isi { padding: 24px 28px 40px; min-width: 0; }
 .isi-hal { animation: masuk .18s ease-out; }
 .isi-hal.redup-muat { opacity: .55; transition: opacity .15s; }

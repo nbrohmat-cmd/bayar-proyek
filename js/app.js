@@ -1,5 +1,5 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.1.0';
+var VERSI_APP = '1.1.1';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -136,7 +136,7 @@ var App = {
   },
   tandaiMenu: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); }); },
   tutupLaci: function () { var a = $('#app'); if (a) a.classList.remove('laci'); },
-  judul: function (j, sub) { var h = $('#judulHal'); if (h) { h.textContent = j; $('#judulSub').textContent = sub || ''; } document.title = j + ' · Bayar Proyek'; },
+  judul: function (j, sub) { var h = $('#judulHal'); if (h) { h.textContent = j; h.title = j; $('#judulSub').textContent = sub || ''; $('#judulSub').title = sub || ''; } document.title = j + ' · Bayar Proyek'; },
   menuPengguna: function () {
     var me = Sesi.me || {}, b = Sesi.boot || {};
     Modal.buka({ judul: 'Akun', isi: '<div class="baris"><span class="avatar">' + F.esc(F.inisial(me.nama)) + '</span><div><b>' + F.esc(me.nama) + '</b><div class="redup">' + F.esc(me.email) + '</div></div></div>' +
