@@ -1,7 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.4.0';
+var VERSI_APP = '1.5.0';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
-var SERVER_MIN = '1.4.0';
+var SERVER_MIN = '1.5.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -233,6 +233,12 @@ var App = {
 };
 
 /* PWA: service worker + tombol pasang */
-if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () { }); });
+/* Service worker + muat ulang otomatis sekali saat versi baru mengambil alih (tidak perlu tutup-buka aplikasi setelah update) */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  var punyaSwLama = !!navigator.serviceWorker.controller, sudahMuatUlang = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (!punyaSwLama || sudahMuatUlang) return; sudahMuatUlang = true; location.reload(); });
+  window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').then(function (reg) { reg.update().catch(function () { }); }).catch(function () { }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.update().catch(function () { }); }); });
+}
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); App.pasang = e; });
 document.addEventListener('DOMContentLoaded', App.mulai);

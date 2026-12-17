@@ -43,7 +43,7 @@ var Pengajuan = {
     var h = (t.darurat ? '<div class="catatan-box bahaya" style="margin-bottom:10px">' + ikon('awas', 's') + '<span>MODE DARURAT aktif: tindakan Anda dicatat khusus di log.</span></div>' : '') + '<div class="tumpuk" style="gap:10px">';
     if (d.indexOf('teruskan') > -1) h += '<p class="redup kecil" style="margin:0">Pastikan seluruh komponen perhitungan dan dokumentasi sesuai sebelum meneruskan.</p><button class="btn utama lebar" data-aksi="teruskan">' + ikon('cekBulat', 's') + ' ' + (Pengajuan.LABEL_TERUS[status] || 'Teruskan') + '</button>';
     if (d.indexOf('kembalikan') > -1) h += '<button class="btn bahaya lebar" data-aksi="kembalikan">' + ikon('putar', 's') + ' Kembalikan</button>';
-    if (d.indexOf('transfer') > -1) h += '<button class="btn hijau lebar" data-aksi="transfer">' + ikon('uang', 's') + ' Catat transfer</button>';
+    if (d.indexOf('transfer') > -1) h += '<button class="btn hijau lebar" data-aksi="transfer">' + ikon('uang', 's') + ' Catat pembayaran</button>';
     if (d.indexOf('terbitkan') > -1) h += '<button class="btn lebar" data-aksi="terbitkan">' + ikon('dokumen', 's') + ' Terbitkan dokumen sekarang</button><small class="redup">Dokumen dibuat otomatis dalam ±1 menit setelah transfer dicatat.</small>';
     if (d.indexOf('ajukanUlang') > -1) h += '<button class="btn utama lebar" data-aksi="ajukanUlang">' + ikon('kirim', 's') + ' Hitung ulang & ajukan ulang</button>';
     if (d.indexOf('batal') > -1) h += '<button class="btn bahaya lebar" data-aksi="batal">' + ikon('silang', 's') + ' Batalkan pengajuan</button>';
@@ -57,13 +57,21 @@ var Pengajuan = {
         kirim: function (f) { return jalankan('pengajuan.aksi', { aksi: 'kembalikan', catatan: f.catatan, keLapangan: !!f.keLapangan }, 'Pengajuan dikembalikan'); } });
     });
     ctx.aksi('transfer', function () {
-      Modal.form({ judul: 'Catat transfer ' + no, label: 'Catat transfer', kelas: 'hijau', isi: Form.f({ n: 'tgl_transfer', l: 'Tanggal transfer', t: 'date', v: F.hariIni(), w: 1 }) +
-        (tipe === 'SK' && nilaiHitung ? Form.f({ n: 'nilai_transfer', l: 'Nilai yang benar-benar ditransfer (Rp)', v: F.ang(nilaiHitung), angka: 1, w: 1, help: 'Hasil hitung ' + F.rp(nilaiHitung) + '. Bila dibayar berbeda (mis. dibulatkan), isi nilai sebenarnya: bruto, PPh, dan sisa kontrak menyesuaikan.' }) : '') +
-        '<div class="field"><label>Bukti transfer (foto/PDF, opsional)</label><input type="file" id="buktiTf" accept="image/*,application/pdf"></div>' + Form.f({ n: 'catatan', l: 'Catatan (no. referensi bank, dll.)' }),
+      Modal.form({ judul: 'Catat pembayaran ' + no, label: 'Catat pembayaran', kelas: 'hijau', isi: Form.f({ n: 'metode', l: 'Cara bayar', t: 'select', v: 'transfer', w: 1, op: [['transfer', 'Transfer bank (unggah bukti transfer)'], ['tunai', 'Tunai (tanda terima ttd basah subkon & keuangan)']] }) +
+        Form.f({ n: 'tgl_transfer', l: 'Tanggal bayar', t: 'date', v: F.hariIni(), w: 1 }) +
+        (tipe === 'SK' && nilaiHitung ? Form.f({ n: 'nilai_transfer', l: 'Nilai yang benar-benar dibayar (Rp)', v: F.ang(nilaiHitung), angka: 1, w: 1, help: 'Hasil hitung ' + F.rp(nilaiHitung) + '. Bila dibayar berbeda (mis. dibulatkan), isi nilai sebenarnya: bruto, PPh, dan sisa kontrak menyesuaikan.' }) : '') +
+        '<div class="field" id="fldBukti"><label>Bukti transfer (foto/PDF) <span class="wajib">*</span></label><input type="file" id="buktiTf" accept="image/*,application/pdf"><small class="redup">Bukti transfer menggantikan tanda tangan basah dan ikut dilampirkan di dokumen pembayaran.</small></div>' +
+        '<div class="catatan-box info" id="infoTunai" hidden>' + ikon('info', 's') + '<span>Setelah dicatat, cetak <b>Tanda Terima</b> dari dokumen pembayaran untuk ditandatangani basah oleh subkon dan keuangan.</span></div>' +
+        Form.f({ n: 'catatan', l: 'Catatan (no. referensi bank, dll.)' }),
+        siap: function (m) {
+          var sel = $('[name="metode"]', m.el), atur = function () { var tf = sel.value === 'transfer'; $('#fldBukti', m.el).hidden = !tf; $('#infoTunai', m.el).hidden = tf; };
+          sel.addEventListener('change', atur); atur();
+        },
         kirim: function (f, m) {
-          var file = $('#buktiTf', m.el).files[0];
+          var file = f.metode === 'transfer' ? $('#buktiTf', m.el).files[0] : null;
+          if (f.metode === 'transfer' && !file) return Promise.reject(new ApiError('VALIDATION', 'Unggah bukti transfer dulu.', { bukti: 'Wajib diunggah' }));
           var siap = !file ? Promise.resolve(null) : (/^image\//.test(file.type) ? Berkas.kompres(file, 1600, .8).then(function (d) { return { data: d, mime: 'image/jpeg', ext: 'jpg' }; }) : Berkas.base64(file).then(function (d) { return { data: d, mime: file.type, ext: 'pdf' }; }));
-          return siap.then(function (b) { f.bukti = b; return jalankan('pengajuan.transfer', f, 'Transfer dicatat. Dokumen sedang dibuat…'); });
+          return siap.then(function (b) { f.bukti = b; return jalankan('pengajuan.transfer', f, 'Pembayaran dicatat. Dokumen sedang dibuat…'); });
         } });
     });
     ctx.aksi('terbitkan', function (b) { b.classList.add('sibuk'); T('dokumen.terbitkan', { id: id, tipe: tipe }, { batasMs: 90000 }).then(function () { Toast.tampil('Dokumen terbit', 'ok'); Router.muatUlang(); }, function (er) { b.classList.remove('sibuk'); Toast.galat(er); }); });
@@ -136,7 +144,7 @@ Router.daftar('pengajuan', {
         per.foto.map(function (f) { return '<a class="f" href="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view" target="_blank" rel="noopener"><img loading="lazy" src="' + Berkas.thumb(f.id, 400) + '" alt="' + F.esc(f.ket) + '"></a>'; }).join('') + '</div></div></details>' : '';
       ctx.el.innerHTML = '<div class="baris antara" style="margin-bottom:16px"><a class="btn kecil" href="#/pengajuan">' + ikon('kembali', 's') + ' Pengajuan</a><div class="baris">' + UI.status(p.status) + '<button class="btn kecil" data-aksi="cetakForm">' + ikon('unduh', 's') + ' Cetak pengajuan</button><a class="btn kecil" href="#/kontrak/' + d.kontrak.id + '">' + ikon('kontrak', 's') + ' ' + F.esc(d.kontrak.no_spk) + '</a></div></div>' +
         '<div class="grid g-2-1"><div>' + UI.kartu('Rekap Perhitungan ' + (p.jenis === 'TERMIN' ? '12 Komponen' : UI.JENIS[p.jenis]), (per ? 'Periode: ' + F.tgl(per.tgl_mulai) + ' – ' + F.tgl(per.tgl_selesai) + ' · ' : '') + F.esc(d.kontrak.uraian || '') + ' · ' + F.esc(d.pph_label || ''),
-          '<div class="kartu-isi">' + Pengajuan.rekapHtml(p) + (p.catatan ? '<div class="catatan-box info" style="margin-top:12px">' + ikon('info', 's') + '<span>' + F.esc(p.catatan) + '</span></div>' : '') + (p.tgl_transfer ? '<p class="redup kecil">Ditransfer ' + F.tgl(p.tgl_transfer) + (p.bukti_transfer ? ' · <a target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + encodeURIComponent(p.bukti_transfer) + '/view">lihat bukti</a>' : '') + '</p>' : '') + '</div>',
+          '<div class="kartu-isi">' + Pengajuan.rekapHtml(p) + (p.catatan ? '<div class="catatan-box info" style="margin-top:12px">' + ikon('info', 's') + '<span>' + F.esc(p.catatan) + '</span></div>' : '') + (p.tgl_transfer ? '<p class="redup kecil">' + (p.metode_bayar === 'tunai' ? 'Dibayar tunai ' : 'Ditransfer ') + F.tgl(p.tgl_transfer) + (p.bukti_transfer ? ' · <a target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + encodeURIComponent(p.bukti_transfer) + '/view">lihat bukti</a>' : '') + '</p>' : '') + '</div>',
           '<span class="pill biru">' + (+d.kontrak.nilai ? 'Kontrak ' + F.rpS(d.kontrak.nilai) : '') + '</span>') + rincian + foto + '</div>' +
         '<div class="tumpuk" style="gap:20px;align-content:start">' + UI.kartu('Alur Persetujuan (6 Langkah)', '', '<div class="kartu-isi">' + Pengajuan.lini(d.riwayat, p.status) + '</div>') +
           UI.kartu('Tindakan', '', '<div class="kartu-isi">' + Pengajuan.tindakanHtml(d.tindakan, p.status, 'SK') + '</div>') + Pengajuan.dokumenHtml(d.dokumen) + '</div></div>';
