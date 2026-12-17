@@ -37,7 +37,16 @@ var Pengajuan = {
     }).join('') + '</div>' + (balik && status === 'DIKEMBALIKAN' ? '<div class="catatan-box bahaya" style="margin-top:6px">' + ikon('putar', 's') + '<span><b>Dikembalikan oleh ' + F.esc(balik.nama) + ':</b> ' + F.esc(balik.catatan) + '</span></div>' : '');
   },
   LABEL_TERUS: { DIAJUKAN: 'Teruskan ke Cost Control', DIPERIKSA_MANAGER: 'Teruskan ke Pimpinan', DIPERIKSA_CC: 'Setujui pembayaran' },
+  /* Siapa yang ditunggu di langkah ini (atau peringatan bila tidak ada yang bisa) */
+  menungguHtml: function (m) {
+    if (!m) return '';
+    if (!m.orang.length) return '<div class="catatan-box bahaya" style="margin-bottom:10px">' + ikon('awas', 's') + '<span><b>Pengajuan macet.</b> ' + F.esc(m.pesan) + '</span></div>';
+    return '<p class="redup kecil" style="margin:0 0 10px">Menunggu ' + F.esc(m.label) + ': <b>' + F.esc(m.orang.join(', ')) + '</b></p>';
+  },
   tindakanHtml: function (t, status, tipe) {
+    return Pengajuan.menungguHtml(t.menunggu) + Pengajuan._tindakanHtml(t, status, tipe);
+  },
+  _tindakanHtml: function (t, status, tipe) {
     var d = t.daftar || [];
     if (!d.length) return t.alasan ? '<div class="catatan-box warn">' + ikon('awas', 's') + '<span>' + F.esc(t.alasan) + '</span></div>' : '<p class="redup" style="margin:0">Tidak ada tindakan untuk Anda pada status ini.</p>';
     var h = (t.darurat ? '<div class="catatan-box bahaya" style="margin-bottom:10px">' + ikon('awas', 's') + '<span>MODE DARURAT aktif: tindakan Anda dicatat khusus di log.</span></div>' : '') + '<div class="tumpuk" style="gap:10px">';

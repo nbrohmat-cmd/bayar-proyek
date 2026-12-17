@@ -261,6 +261,14 @@ var Router = {
   segarkanDiam: debounce(function () { if (Sesi.boot && !$('.lapis') && !(Router.tahan && Router.tahan())) Router.tampilkan({ diam: true }); }, 120),
   muatUlang: function () { Router.tampilkan({ redup: true }); }
 };
+/* Kembali ke tab aplikasi setelah > 20 detik: data ditandai basi lalu halaman disegarkan diam-diam
+   (mis. Cost Control membiarkan aplikasi terbuka, lalu Manager meneruskan pengajuan). */
+(function () { var tSembunyi = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { tSembunyi = Date.now(); return; }
+    if (Sesi.boot && tSembunyi && Date.now() - tSembunyi > 20000) { Data.tandaiBasi(); Router.segarkanDiam(); }
+  });
+})();
 window.addEventListener('hashchange', function () { if (Sesi.boot || Router.urai().id === 'verifikasi') App.rute(); });
 
 /* ===================== UI: toast, modal, form ===================== */
