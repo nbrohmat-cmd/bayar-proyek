@@ -1,7 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.5.1';
+var VERSI_APP = '1.5.2';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
-var SERVER_MIN = '1.5.1';
+var SERVER_MIN = '1.5.2';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';

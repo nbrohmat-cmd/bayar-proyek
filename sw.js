@@ -1,8 +1,8 @@
 /* sw.js — service worker: aset statis cache-dulu + segarkan di latar; navigasi jaringan-dulu dengan cadangan offline.
    Permintaan ke Google Apps Script (API) TIDAK PERNAH di-cache. Naikkan VERSI setiap rilis. */
-var VERSI = 'bp-1.5.1';
-var ASET = ['./', './index.html', './manifest.json', './css/app.css?v=1.5.1', './js/config.js?v=1.5.1', './js/ikon.js?v=1.5.1', './js/hitung.js?v=1.5.1', './js/inti.js?v=1.5.1', './js/app.js?v=1.5.1',
-  './js/hal-dasbor.js?v=1.5.1', './js/hal-kontrak.js?v=1.5.1', './js/hal-progres.js?v=1.5.1', './js/hal-pengajuan.js?v=1.5.1', './js/hal-harian.js?v=1.5.1', './js/hal-laporan.js?v=1.5.1', './js/hal-admin.js?v=1.5.1',
+var VERSI = 'bp-1.5.2';
+var ASET = ['./', './index.html', './manifest.json', './css/app.css?v=1.5.2', './js/config.js?v=1.5.2', './js/ikon.js?v=1.5.2', './js/hitung.js?v=1.5.2', './js/inti.js?v=1.5.2', './js/app.js?v=1.5.2',
+  './js/hal-dasbor.js?v=1.5.2', './js/hal-kontrak.js?v=1.5.2', './js/hal-progres.js?v=1.5.2', './js/hal-pengajuan.js?v=1.5.2', './js/hal-harian.js?v=1.5.2', './js/hal-laporan.js?v=1.5.2', './js/hal-admin.js?v=1.5.2',
   './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(ASET); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
