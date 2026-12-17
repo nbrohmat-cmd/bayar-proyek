@@ -57,7 +57,7 @@ var API = {
         if (er.code === 'AUTH_REQUIRED' && action.indexOf('auth.') !== 0) Sesi.berakhir(er.message);
         throw new ApiError(er.code, er.message, er.fields);
       }
-      if (!BACA[action] && action !== 'batch') Data.setelahTulis(o.sesudah, res.sesudah);
+      if (!BACA[action] && action !== 'batch' && !o.bukanTulis) Data.setelahTulis(o.sesudah, res.sesudah);
       return o.lengkap ? res : res.data;
     }, function (err) {
       if (!o.diam) Muat.selesai();
@@ -89,7 +89,9 @@ var API = {
       sessionStorage.setItem(k, Date.now()); fetch(CFG.GAS_API_URL + '?w=' + lingkup, { mode: 'no-cors' }).catch(function () { }); } catch (e) { }
   }
 };
-var kurasNotif = debounce(function () { API.panggil('notif.kuras', {}, { diam: true }).then(function (r) { if (r && r.pdf) Data.setelahTulis(); if (r && r.pdf) Router.segarkanDiam(); }).catch(function () { }); }, 600);
+/* Kuras antrean notifikasi di latar. Bukan perubahan data yang dilihat pengguna, jadi cache halaman TIDAK dibuang
+   (v1.5.x membuang semua cache di sini sehingga setiap menu memuat ulang setelah ada notifikasi). */
+var kurasNotif = debounce(function () { API.panggil('notif.kuras', {}, { diam: true, bukanTulis: true }).then(function (r) { if (r && r.pdf) Data.tandaiBasi(); }).catch(function () { }); }, 600);
 
 /* ===================== Lapisan data (SWR + batch + prefetch) ===================== */
 var Data = {
@@ -97,8 +99,9 @@ var Data = {
   kunci: function (a, p) { return a + '|' + JSON.stringify(p || {}); },
   ambil: function (a, p, o) {
     o = o || {}; var k = this.kunci(a, p), e = this.c[k], segar = o.ttl == null ? this.SEGAR : o.ttl;
-    this.dipakai[k] = 1;
+    this.dipakai[k] = Date.now(); Router.dipakaiKini[k] = 1;
     if (e && !o.paksa && !e.tulis) { if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true); return Promise.resolve(e.d); }
+    if (this.inflight[k]) this.inflight[k].ditunggu = true;      // halaman menunggu hasil ini: tidak perlu render ulang diam-diam
     return this._jaringan(a, p, k, false);
   },
   _jaringan: function (a, p, k, latar) {
@@ -110,7 +113,7 @@ var Data = {
       var lama = self.c[k], h = hashData(d);
       self.c[k] = { d: d, t: Date.now(), h: h };
       self.simpanSesi();
-      if (latar && lama && lama.h !== h && self.dipakai[k]) Router.segarkanDiam();
+      if (latar && !pr.ditunggu && lama && lama.h !== h && Router.dipakaiKini[k]) Router.segarkanDiam();   // hanya bila data halaman yang sedang tampil berubah
       return d;
     }, function (er) { delete self.inflight[k]; if (latar) return null; throw er; });
     this.inflight[k] = pr; return pr;
@@ -144,7 +147,18 @@ var Data = {
     this.epoch++; var c = this.c, self = this;
     Object.keys(c).forEach(function (k) { c[k].basi = true; c[k].tulis = true; });
     (hasil || []).forEach(function (r, i) { var q = minta && minta[i]; if (r && r.ok && q) self.c[self.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
+    this.segarkanTerakhir();
   },
+  /* Segarkan di latar menu yang baru DIBUKA pengguna (maks. 8, 1 batch) agar saat dibuka lagi langsung tampil tanpa loading.
+     Ditunda 250 ms: beberapa simpan beruntun (mis. 3 foto) cukup 1 kali, dan data halaman yang sedang dimuat ulang tidak diambil dua kali. */
+  segarkanTerakhir: debounce(function () {
+    var c = Data.c, pakai = Data.dipakai, kini = Date.now(), lewati = /^(dokumen\.ambil|dokumen\.verifikasi|pengajuan\.cetak|pengajuan\.pratinjau|harian\.pratinjau|migrasi\.|notif\.antrean|auth\.konfig)/;
+    Object.keys(c).filter(function (k) { return c[k].tulis && !Data.inflight[k] && kini - (pakai[k] || 0) < 900000 && !lewati.test(k); })
+      .sort(function (a, b) { return pakai[b] - pakai[a]; }).slice(0, 8)
+      .forEach(function (k) { var i = k.indexOf('|'), p; try { p = JSON.parse(k.slice(i + 1)); } catch (e) { return; } Data._jaringan(k.slice(0, i), p, k, true).catch(function () { }); });
+  }, 250),
+  /* Tandai basi tanpa memaksa menunggu: tampil dari cache, disegarkan di latar */
+  tandaiBasi: function () { var c = this.c; Object.keys(c).forEach(function (k) { c[k].basi = true; }); },
   hapusSemua: function () { this.c = {}; this.inflight = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid()); } catch (e) { } },
   prefetch: function (daftar, segera) {
     var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.c[k] && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true).catch(function () { }); }); };
@@ -209,7 +223,7 @@ var Router = {
     opsi = opsi || {};
     var r = this.urai(), def = Halaman[r.id], isi = $('#isi'), self = this, seq = ++this.seq;
     if (!def || !this.bolehMenu(r.id)) { def = Halaman.dashboard; r = { id: 'dashboard', prm: [], q: {} }; if (location.hash && location.hash !== '#/dashboard') history.replaceState(null, '', '#/dashboard'); }
-    this.kini = r;
+    this.kini = r; this.tahan = null; this.dipakaiKini = {};
     App.tandaiMenu(def.menu || r.id);
     var el = document.createElement('div'); el.className = 'isi-hal';
     var ctx = { el: el, q: r.q, prm: r.prm, id: r.id, aksiFn: {},
@@ -241,7 +255,10 @@ var Router = {
       isi.innerHTML = '<div class="isi-hal"><div class="kartu kartu-isi"><div class="kosong">' + ikon('awas') + '<b>Gagal memuat</b><span>' + F.esc(er.message || er) + '</span><button class="btn" onclick="Router.tampilkan()">' + ikon('segarkan', 's') + ' Coba lagi</button></div></div></div>';
     });
   },
-  segarkanDiam: debounce(function () { if (Sesi.boot && !$('.lapis')) Router.tampilkan({ diam: true }); }, 120),
+  /* Halaman boleh menahan render ulang diam-diam (mis. ada isian belum disimpan atau foto sedang diunggah) */
+  tahan: null,
+  dipakaiKini: {},          // kunci data yang dibaca halaman yang sedang tampil
+  segarkanDiam: debounce(function () { if (Sesi.boot && !$('.lapis') && !(Router.tahan && Router.tahan())) Router.tampilkan({ diam: true }); }, 120),
   muatUlang: function () { Router.tampilkan({ redup: true }); }
 };
 window.addEventListener('hashchange', function () { if (Sesi.boot || Router.urai().id === 'verifikasi') App.rute(); });
@@ -375,6 +392,16 @@ var Berkas = {
   pilih: function (accept) {
     return new Promise(function (ok) { var i = document.createElement('input'); i.type = 'file'; i.accept = accept || '.xlsx,.xls,.csv'; i.onchange = function () { ok(i.files[0] || null); }; i.click(); });
   },
+  pilihBanyak: function (accept) {
+    return new Promise(function (ok) { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = accept || 'image/*'; i.onchange = function () { ok(Array.prototype.slice.call(i.files || [])); }; i.click(); });
+  },
+  /* Jalankan daftar fungsi-promise dengan maks. n sekaligus */
+  paralel: function (kerja, n) {
+    var i = 0, jalan = function () { if (i >= kerja.length) return Promise.resolve(); var f = kerja[i++]; return Promise.resolve().then(f).catch(function () { }).then(jalan); };
+    var p = []; for (var j = 0; j < Math.min(n, kerja.length); j++) p.push(jalan()); return Promise.all(p);
+  },
+  /* Pratinjau lokal foto yang baru diunggah (Drive butuh beberapa detik untuk membuat thumbnail) */
+  lokal: {},
   bacaTabel: function (file) {
     return Berkas.muatXlsx().then(function (X) {
       return file.arrayBuffer().then(function (buf) {
@@ -384,6 +411,23 @@ var Berkas = {
     });
   },
   base64: function (file) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = gagal; r.readAsDataURL(file); }); },
+  /* Kompres → Blob JPEG. createImageBitmap mengurai gambar di luar thread utama (HP tidak tersendat). */
+  kompresBlob: function (file, maks, kualitas) {
+    maks = maks || 1280; kualitas = kualitas || .7;
+    var gambar = function (src) {
+      var s = Math.min(1, maks / Math.max(src.width, src.height)), c = document.createElement('canvas');
+      c.width = Math.round(src.width * s); c.height = Math.round(src.height * s);
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+      if (src.close) src.close();
+      return new Promise(function (ok, gagal) { c.toBlob(function (b) { b ? ok(b) : gagal(new Error('Gagal mengompres foto.')); }, 'image/jpeg', kualitas); });
+    };
+    var lewatImg = function () {
+      return new Promise(function (ok, gagal) { var img = new Image(), url = URL.createObjectURL(file); img.onload = function () { URL.revokeObjectURL(url); ok(img); }; img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Berkas bukan gambar atau formatnya tidak didukung.')); }; img.src = url; }).then(gambar);
+    };
+    if (window.createImageBitmap) return createImageBitmap(file, { imageOrientation: 'from-image' }).then(gambar, lewatImg);
+    return lewatImg();
+  },
+  keDataUrl: function (blob) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = gagal; r.readAsDataURL(blob); }); },
   kompres: function (file, maks, kualitas) {
     maks = maks || 1280; kualitas = kualitas || .72;
     return new Promise(function (ok, gagal) {
@@ -411,5 +455,5 @@ var Berkas = {
     a.href = url; a.download = nama || 'dokumen.pdf'; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   },
-  thumb: function (id, sz) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (sz || 400); }
+  thumb: function (id, sz) { if (Berkas.lokal[id]) return Berkas.lokal[id]; return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (sz || 400); }
 };

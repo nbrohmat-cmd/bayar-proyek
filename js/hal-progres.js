@@ -32,6 +32,7 @@ Router.daftar('progres', {
       var bisaIsi = Sesi.punya('pelaksana admin superadmin');
       var boleh = per && perAkhir && bisaIsi && ['DRAF', 'DIKEMBALIKAN', 'SIAP'].indexOf(per.status) > -1;
       var nilai = {}; items.forEach(function (it) { nilai[it.id] = { v: it.vol_ini, c: it.catatan || '' }; });
+      var kotor = false;   // ada isian yang belum disimpan → jangan render ulang diam-diam
       var st = HST.progres = HST.progres || { cari: '' };
       var pilihPer = '<div class="baris" style="gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px">' + d.daftar.map(function (p) { return '<a class="pill ' + (per && p.id === per.id ? 'oranye' : '') + '" href="#/progres?k=' + k.id + '&p=' + p.id + '">M' + p.minggu_awal + (p.minggu_akhir !== p.minggu_awal ? '–' + p.minggu_akhir : '') + '</a>'; }).join('') + '</div>';
       var kepala = '<div class="baris antara" style="margin-bottom:14px"><a class="btn kecil" href="#/progres">' + ikon('kembali', 's') + ' Daftar</a><div class="baris"><a class="btn kecil" href="#/progres?k=' + k.id + '&v=rekap">' + ikon('laporan', 's') + ' Rekap & kurva S</a>' + (Sesi.punya('admin superadmin manager costcontrol pimpinan') ? '<a class="btn kecil sembunyi-hp" href="#/kontrak/' + k.id + '">' + ikon('kontrak', 's') + ' Kontrak</a>' : '') + '</div></div>' +
@@ -69,10 +70,10 @@ Router.daftar('progres', {
             return '<tr data-item="' + it.id + '" data-cari="' + F.esc((it.kode + ' ' + it.uraian).toLowerCase()) + '"><td>' + F.esc(it.kode) + '</td><td>' + F.esc(it.uraian) + '<div class="galat-item merah kecil tebal" hidden></div></td><td>' + F.esc(it.satuan) + '</td><td class="n">' + F.angP(it.volume, 4) + '</td><td class="n">' + F.pct(it.bobot) + '</td><td class="n">' + F.angP(it.vol_lalu, 4) + '</td>' +
               '<td class="n"><input class="vol" inputmode="decimal" data-ketik="vol" data-id="' + it.id + '" value="' + (nilai[it.id].v ? F.angP(nilai[it.id].v, 4) : '') + '" placeholder="0"' + (boleh ? '' : ' disabled') + '></td><td class="n sdini">-</td><td class="n persen">-</td><td class="n tertimbang">-</td></tr>';
           }).join('') + '</tbody></table></div></section>' +
-        '<section class="kartu" style="margin-top:14px"><div class="kartu-kepala"><h3>Foto Dokumentasi</h3><span class="redup kecil">' + per.foto.length + '/10 foto</span></div><div class="kartu-isi"><div class="foto-grid" id="fotoGrid">' +
+        '<section class="kartu" style="margin-top:14px"><div class="kartu-kepala"><h3>Foto Dokumentasi</h3><span class="redup kecil" id="jmlFoto">' + per.foto.length + '/10 foto</span></div><div class="kartu-isi"><div class="foto-grid" id="fotoGrid">' +
           per.foto.map(function (f) { return '<div class="f"><img loading="lazy" src="' + Berkas.thumb(f.id, 300) + '" alt="' + F.esc(f.ket || 'foto') + '" onerror="this.style.opacity=.2">' + (boleh ? '<button data-aksi="hapusFoto" data-id="' + f.id + '" aria-label="Hapus">×</button>' : '') + '</div>'; }).join('') +
-          (boleh && per.foto.length < 10 ? '<button class="tambah" data-aksi="foto">' + ikon('kamera') + '<span>+ Foto</span></button>' : '') + '</div>' +
-          '<div class="field" style="margin-top:14px"><label>Catatan periode</label><textarea id="catPer"' + (boleh ? '' : ' disabled') + ' placeholder="Kendala lapangan, cuaca, dll.">' + F.esc(per.catatan || '') + '</textarea></div></div></section>' +
+          (boleh ? '<button class="tambah" data-aksi="foto"' + (per.foto.length >= 10 ? ' hidden' : '') + '>' + ikon('kamera') + '<span>+ Foto</span><small class="redup">bisa pilih beberapa</small></button>' : '') + '</div>' +
+          '<div class="field" style="margin-top:14px"><label>Catatan periode</label><textarea id="catPer" data-ketik="catPer"' + (boleh ? '' : ' disabled') + ' placeholder="Kendala lapangan, cuaca, dll.">' + F.esc(per.catatan || '') + '</textarea></div></div></section>' +
         '<div class="bilah-kaki"><div><small id="kakiProg">Progres s.d. ini -</small><b id="kakiNilai">Nilai -</b></div>' + (boleh ? '<div class="baris" style="flex-wrap:nowrap"><button class="btn" data-aksi="simpan" style="background:transparent;color:#fff;border-color:#475569">Simpan draf</button><button class="btn aksen" data-aksi="kirim">' + ikon('kirim', 's') + ' Kirim</button></div>' : '') + '</div>';
       /* Hitung langsung di browser (rumus sama dengan server) */
       var hitung = function () {
@@ -101,14 +102,14 @@ Router.daftar('progres', {
         if (hitung() && kirim) { Toast.tampil('Perbaiki item yang ditandai merah dulu.', 'galat'); return; }
         btn.classList.add('sibuk');
         T('progres.simpan', { id_periode: per.id, isian: isian(), kirim: kirim, catatan: $('#catPer', ctx.el).value }, { sesudah: [['progres.periode', payload]] }).then(function (r) {
-          btn.classList.remove('sibuk'); Toast.tampil(kirim ? 'Progres ' + F.pct(r.progres_kum) + ' dikirim ke admin proyek' : 'Draf tersimpan', 'ok'); if (kirim) Router.muatUlang();
+          btn.classList.remove('sibuk'); kotor = false; Toast.tampil(kirim ? 'Progres ' + F.pct(r.progres_kum) + ' dikirim ke admin proyek' : 'Draf tersimpan', 'ok'); if (kirim) Router.muatUlang();
         }, function (er) {
           btn.classList.remove('sibuk'); Toast.galat(er);
           if (er.fields) Object.keys(er.fields).forEach(function (iid) { $$('[data-item="' + iid + '"] .galat-item', ctx.el).forEach(function (g) { g.hidden = false; g.textContent = '⚠ ' + er.fields[iid]; }); });
         });
       };
       ctx.aksi('vol', function (el) {
-        var iid = el.getAttribute('data-id'); nilai[iid].v = F.angka(el.value);
+        var iid = el.getAttribute('data-id'); nilai[iid].v = F.angka(el.value); kotor = true;
         $$('input.vol[data-id="' + iid + '"]', ctx.el).forEach(function (o) { if (o !== el) o.value = el.value; });
         if (nilai[iid].v < 0 && !nilai[iid].c && !$('.lapis')) Modal.form({ judul: 'Catatan koreksi', label: 'Simpan catatan', isi: '<p class="redup" style="margin:0">Volume negatif hanya untuk koreksi. Tulis alasannya.</p>' + Form.f({ n: 'c', l: 'Catatan koreksi', w: 1 }),
           kirim: function (f) { if (!f.c) return Promise.reject(new ApiError('VALIDATION', 'Catatan wajib diisi.', { c: 'Wajib' })); nilai[iid].c = f.c; hitung(); return Promise.resolve(); } });
@@ -121,13 +122,63 @@ Router.daftar('progres', {
       }, 150));
       ctx.aksi('simpan', function (b) { simpan(false, b); });
       ctx.aksi('kirim', function (b) { Modal.konfirmasi('Kirim progres', 'Kirim progres minggu ke-' + per.minggu_awal + ' ke admin proyek? Total ' + $('#kakiProg', ctx.el).textContent.replace('Progres s.d. ini ', '') + '.', 'Kirim', 'aksen').then(function (y) { if (y) simpan(true, b); }); });
+      /* Foto: pilih beberapa sekaligus, pratinjau langsung, kompres di HP, unggah 3 paralel, TANPA memuat ulang halaman
+         (isian volume yang belum disimpan tetap aman). */
+      var unggah = 0, grid = function () { return $('#fotoGrid', ctx.el); };
+      Router.tahan = function () { return unggah > 0 || kotor; };
+      var aturJumlah = function () {
+        var j = $('#jmlFoto', ctx.el), t = $('#fotoGrid .tambah', ctx.el);
+        if (j) j.textContent = per.foto.length + '/10 foto' + (unggah ? ' · mengunggah ' + unggah + '…' : '');
+        if (t) t.hidden = per.foto.length + unggah >= 10;
+      };
+      var ubin = function (f) { return '<img src="' + Berkas.thumb(f.id, 300) + '" alt="' + F.esc(f.ket || 'foto') + '" onerror="this.style.opacity=.2"><button data-aksi="hapusFoto" data-id="' + F.esc(f.id) + '" aria-label="Hapus">×</button>'; };
       ctx.aksi('foto', function () {
-        Berkas.pilih('image/*').then(function (f) {
-          if (!f) return; Muat.mulai();
-          Berkas.kompres(f).then(function (data) { Muat.selesai(); return T('progres.foto', { id_periode: per.id, data: data, ket: f.name }); }).then(function () { Toast.tampil('Foto terunggah', 'ok'); Router.muatUlang(); }, function (er) { Muat.selesai(); Toast.galat(er); });
+        Berkas.pilihBanyak('image/*').then(function (files) {
+          files = files.filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name); });
+          if (!files.length) return;
+          var sisa = 10 - per.foto.length - unggah;
+          if (files.length > sisa) { Toast.tampil('Maksimal 10 foto per periode. ' + (files.length - Math.max(0, sisa)) + ' foto tidak diunggah.', 'galat'); files = files.slice(0, Math.max(0, sisa)); }
+          if (!files.length) return;
+          Muat.mulai();
+          var kerja = files.map(function (f) {
+            var t = document.createElement('div'), asli = URL.createObjectURL(f);
+            t.className = 'f unggah'; t.innerHTML = '<img src="' + asli + '" alt=""><span class="status">Menyiapkan…</span>';
+            grid().insertBefore(t, $('#fotoGrid .tambah', ctx.el)); unggah++;
+            return function () {
+              return Berkas.kompresBlob(f).then(function (blob) {
+                var url = URL.createObjectURL(blob); $('img', t).src = url; URL.revokeObjectURL(asli); $('.status', t).textContent = 'Mengunggah…';
+                return Berkas.keDataUrl(blob).then(function (data) { return T('progres.foto', { id_periode: per.id, data: data, ket: f.name }, { diam: true }); })
+                  .then(function (r) {
+                    var id = r.id || (r.foto[r.foto.length - 1] || {}).id;
+                    Berkas.lokal[id] = url;
+                    if (!per.foto.some(function (x) { return x.id === id; })) per.foto.push({ id: id, ket: f.name });
+                    t.className = 'f'; t.innerHTML = ubin({ id: id, ket: f.name });
+                  });
+              }).catch(function (er) {
+                var src = ($('img', t) || {}).src || '';
+                t.className = 'f gagal'; t.innerHTML = '<img src="' + src + '" alt=""><span class="status">Gagal</span><button data-aksi="buangUbin" aria-label="Buang">×</button>';
+                Toast.galat(er);
+              }).then(function () { unggah--; aturJumlah(); });
+            };
+          });
+          aturJumlah();
+          Berkas.paralel(kerja, 3).then(function () {
+            Muat.selesai();
+            var gagal = $$('#fotoGrid .gagal', ctx.el).length;
+            if (files.length - gagal > 0) Toast.tampil((files.length - gagal) + ' foto terunggah' + (gagal ? ', ' + gagal + ' gagal' : ''), gagal ? 'galat' : 'ok');
+          });
         });
       });
-      ctx.aksi('hapusFoto', function (el) { Modal.konfirmasi('Hapus foto', 'Hapus foto ini dari periode?', 'Hapus', 'bahaya').then(function (y) { if (y) T('progres.hapusFoto', { id_periode: per.id, id: el.getAttribute('data-id') }).then(function () { Router.muatUlang(); }, Toast.galat); }); });
+      ctx.aksi('catPer', function () { kotor = true; });
+      ctx.aksi('buangUbin', function (el) { el.closest('.f').remove(); aturJumlah(); });
+      ctx.aksi('hapusFoto', function (el) {
+        Modal.konfirmasi('Hapus foto', 'Hapus foto ini dari periode?', 'Hapus', 'bahaya').then(function (y) {
+          if (!y) return;
+          var id = el.getAttribute('data-id'), t = el.closest('.f'), simpanFoto = per.foto.slice();
+          t.hidden = true; per.foto = per.foto.filter(function (x) { return x.id !== id; }); aturJumlah();   // langsung hilang, server menyusul
+          T('progres.hapusFoto', { id_periode: per.id, id: id }, { diam: true }).then(function () { t.remove(); }, function (er) { t.hidden = false; per.foto = simpanFoto; aturJumlah(); Toast.galat(er); });
+        });
+      });
       ctx.aksi('tplProg', function () { Berkas.ekspor('template-progres-' + k.no_spk.replace(/[^\w-]+/g, '_') + '.xlsx', ['Kode', 'Uraian Pekerjaan', 'Satuan', 'Volume Kontrak', 's.d. Lalu', 'Volume Periode Ini'], items.filter(function (i) { return i.jenis !== 'judul'; }).map(function (i) { return [i.kode, i.uraian, i.satuan, i.volume, i.vol_lalu, nilai[i.id].v || '']; }), 'Progres').catch(Toast.galat); });
       ctx.aksi('imporProg', function () {
         Berkas.pilih().then(function (f) {

@@ -319,3 +319,12 @@ dl.dl dt { color: var(--redup); } dl.dl dd { margin: 0; font-weight: 500; }
 .layar-awal .logo-ikon { width: 56px; height: 56px; border-radius: 14px; background: #1B2A41; animation: denyut 1.2s ease-in-out infinite; }
 @keyframes denyut { 50% { opacity: .55; transform: scale(.94); } }
 input[data-sandi], input[type=password] { font-feature-settings: "calt" 0, "liga" 0; font-variant-ligatures: none; }
+
+/* v1.6.0: unggah foto paralel dengan pratinjau langsung */
+.foto-grid .f .status { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(15, 27, 45, .72); text-align: center; }
+.foto-grid .f.unggah img { filter: brightness(.75); }
+.foto-grid .f.unggah::after { content: ''; position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid rgba(255, 255, 255, .45); border-top-color: #fff; border-radius: 50%; animation: putar-foto .8s linear infinite; }
+.foto-grid .f.gagal { outline: 2px solid var(--merah); }
+.foto-grid .f.gagal .status { background: var(--merah); }
+.foto-grid .tambah small { font-size: 10px; }
+@keyframes putar-foto { to { transform: rotate(360deg); } }
