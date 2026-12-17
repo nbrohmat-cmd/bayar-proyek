@@ -38,7 +38,8 @@ var Master = {
     r = r || { aktif: true };
     Modal.form({ judul: r.id ? 'Ubah Proyek' : 'Tambah Proyek', isi: '<div class="form-grid">' +
       Form.f({ n: 'nama', l: 'Nama proyek', v: r.nama, w: 1, penuh: 1, ph: 'mis. Gedung Kantor Pusat' }) + Form.f({ n: 'lokasi', l: 'Lokasi', v: r.lokasi }) + Form.f({ n: 'tgl_mulai', l: 'Tanggal mulai', t: 'date', v: r.tgl_mulai }) +
-      Form.f({ n: 'aktif', l: 'Proyek aktif', t: 'cek', v: r.id ? benar(r.aktif) : true, penuh: 1 }) + '</div>',
+      Form.f({ n: 'aktif', l: 'Proyek aktif', t: 'cek', v: r.id ? benar(r.aktif) : true, penuh: 1 }) + '</div>' + Master.tombolHapus(r, 'proyek'),
+      siap: function (m) { Master.pasangHapus(m, r, 'proyek', 'master.hapusProyek', true); },
       kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanProyek', d, true); } });
   },
   formSubkon: function (r) {
@@ -50,8 +51,23 @@ var Master = {
       Form.f({ n: 'npwp', l: 'NPWP', v: r.npwp, ph: '00.000.000.0-000.000' }) + Form.f({ n: 'sertifikat', l: 'Sertifikat badan usaha (SBU/SKK)', v: r.sertifikat }) +
       Form.f({ n: 'hp', l: 'No. WhatsApp', v: r.hp, t: 'tel', ph: '08…', help: 'Untuk notifikasi pembayaran.' }) + Form.f({ n: 'email', l: 'Email', t: 'email', v: r.email }) +
       Form.f({ n: 'rekening', l: 'Rekening bank', v: r.rekening, penuh: 1, ph: 'Bank · No. rekening · a.n.' }) +
-      Form.f({ n: 'pkp', l: 'PKP (Pengusaha Kena Pajak)', t: 'cek', v: benar(r.pkp) }) + Form.f({ n: 'aktif', l: 'Aktif', t: 'cek', v: r.id ? benar(r.aktif) : true }) + '</div>',
+      Form.f({ n: 'pkp', l: 'PKP (Pengusaha Kena Pajak)', t: 'cek', v: benar(r.pkp) }) + Form.f({ n: 'aktif', l: 'Aktif', t: 'cek', v: r.id ? benar(r.aktif) : true }) + '</div>' + Master.tombolHapus(r, 'subkontraktor'),
+      siap: function (m) { Master.pasangHapus(m, r, 'subkontraktor', 'master.hapusSubkon'); },
       kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanSubkon', d); } });
+  },
+  /* Tombol hapus di form ubah: untuk data salah entri / dobel. Server menolak bila data sudah dipakai. */
+  tombolHapus: function (r, jenis) {
+    return r.id ? '<div class="baris antara" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--garis)"><span class="redup kecil">Salah entri atau dobel? Hapus bisa dilakukan selama belum dipakai.</span><button type="button" class="btn kecil bahaya" data-hapus="1">' + ikon('hapus', 's') + ' Hapus ' + jenis + '</button></div>' : '';
+  },
+  pasangHapus: function (m, r, jenis, aksi, segarBoot) {
+    var b = $('[data-hapus]', m.el); if (!b) return;
+    b.onclick = function () {
+      Modal.konfirmasi('Hapus ' + jenis, 'Hapus <b>' + F.esc(r.nama) + '</b>? Data yang dihapus tidak bisa dikembalikan.', 'Hapus', 'bahaya').then(function (ya) {
+        if (!ya) return; b.classList.add('sibuk');
+        T(aksi, L({ id: r.id }), { sesudah: [['master.data', L({})]] }).then(function () { m.tutup(); Toast.tampil(jenis.charAt(0).toUpperCase() + jenis.slice(1) + ' dihapus.', 'ok'); Router.muatUlang(); if (segarBoot) App.segarkanBoot(); },
+          function (er) { b.classList.remove('sibuk'); Toast.galat(er); });
+      });
+    };
   }
 };
 

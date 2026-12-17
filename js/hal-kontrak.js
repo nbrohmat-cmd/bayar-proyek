@@ -144,7 +144,7 @@ Router.daftar('kontrak', {
       var selisih = d.total_item - (+k.nilai);
       var kepala = '<div class="baris antara" style="margin-bottom:16px"><a href="#/kontrak" class="btn kecil">' + ikon('kembali', 's') + ' Kontrak</a><div class="baris">' +
         '<a class="btn" href="#/progres?k=' + k.id + '">' + ikon('progres', 's') + ' Progres</a>' +
-        (admin ? '<button class="btn" data-aksi="edit">' + ikon('edit', 's') + ' Ubah</button>' + (+k.dp_persen > 0 && !d.pengajuan.some(function (p) { return p.jenis === 'DP' && p.status !== 'BATAL'; }) ? '<button class="btn aksen" data-aksi="ajuDp">' + ikon('uang', 's') + ' Ajukan uang muka</button>' : '') +
+        (admin ? (!punyaProgres && !d.pengajuan.length ? '<button class="btn bahaya" data-aksi="hapusK" title="Hapus kontrak salah entri">' + ikon('hapus', 's') + ' Hapus</button>' : '') + '<button class="btn" data-aksi="edit">' + ikon('edit', 's') + ' Ubah</button>' + (+k.dp_persen > 0 && !d.pengajuan.some(function (p) { return p.jenis === 'DP' && p.status !== 'BATAL'; }) ? '<button class="btn aksen" data-aksi="ajuDp">' + ikon('uang', 's') + ' Ajukan uang muka</button>' : '') +
           (rk.progres >= 100 && !d.pengajuan.some(function (p) { return p.jenis === 'RETENSI' && p.status !== 'BATAL'; }) ? '<button class="btn" data-aksi="ajuRet">' + ikon('uang', 's') + ' Lepas retensi</button>' : '') : '') + '</div></div>';
       var info = '<div class="grid g4" style="margin-bottom:20px">' +
         '<div class="kartu kpi"><span class="redup">Nilai kontrak' + (+k.addendum_ke ? ' (addendum ' + k.addendum_ke + ')' : '') + '</span><span class="nilai" style="font-size:22px">' + F.rp(k.nilai) + '</span><span class="ket"><span>DP ' + F.angP(k.dp_persen) + '% · Retensi ' + F.angP(k.retensi_persen) + '% · ' + F.esc(d.pph_label || (d.subkon || {}).jenis_pph || '') + (k.pph_ditanggung === 'pemilik' ? ' · <b>PPh ≈ ' + F.rp(Math.round(+k.nilai * (+(((Sesi.boot.set || {}).tarif_pph || {})[(d.subkon || {}).jenis_pph] || {}).tarif || 0) / 100)) + ' ditanggung pemilik</b>, subkon terima penuh' : ' · PPh dipotong dari pembayaran') + '</span></span></div>' +
@@ -181,6 +181,12 @@ Router.daftar('kontrak', {
       var cariItem = function (iid) { return items.filter(function (x) { return x.id === iid; })[0]; };
       ctx.aksi('tab', function (el) { Router.ke('#/kontrak/' + id + '?tab=' + el.getAttribute('data-t')); });
       ctx.aksi('edit', function () { Kontrak.form(k, h[1]); });
+      ctx.aksi('hapusK', function (b) {
+        Modal.konfirmasi('Hapus kontrak', 'Hapus kontrak <b>' + F.esc(k.no_spk) + '</b> beserta ' + items.filter(function (i) { return i.jenis !== 'judul'; }).length + ' item pekerjaannya? Gunakan ini hanya untuk kontrak yang salah entri atau dobel. Data yang dihapus tidak bisa dikembalikan.', 'Hapus kontrak', 'bahaya').then(function (ya) {
+          if (!ya) return; b.classList.add('sibuk');
+          T('kontrak.hapus', { id: k.id }).then(function () { Toast.tampil('Kontrak ' + k.no_spk + ' dihapus.', 'ok'); Router.ke('#/kontrak'); }, function (er) { b.classList.remove('sibuk'); Toast.galat(er); });
+        });
+      });
       ctx.aksi('tambahItem', function () { Kontrak.formItem(id, null, false); });
       ctx.aksi('addendum', function () { Kontrak.formItem(id, null, true); });
       ctx.aksi('ubahItem', function (el) { Kontrak.formItem(id, cariItem(el.getAttribute('data-id')), punyaProgres); });
