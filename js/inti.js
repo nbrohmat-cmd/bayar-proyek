@@ -34,7 +34,7 @@ var Muat = { n: 0, el: null,
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('auth.konfig auth.boot dash.data kontrak.list kontrak.detail progres.periode progres.rekap pengajuan.list pengajuan.detail pengajuan.pratinjau persetujuan.list ' +
-  'harian.pekerja harian.absensi harian.list harian.detail harian.pratinjau laporan.data master.data admin.data pengaturan.data dokumen.list dokumen.ambil dokumen.verifikasi ' +
+  'harian.pekerja harian.absensi harian.list harian.detail harian.pratinjau laporan.data master.data admin.data pengaturan.data dokumen.list dokumen.ambil dokumen.verifikasi pengajuan.cetak ' +
   'notif.antrean migrasi.pindai migrasi.daftarSheet');
 function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
 ApiError.prototype = Object.create(Error.prototype);

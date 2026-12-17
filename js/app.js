@@ -1,7 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.3.0';
+var VERSI_APP = '1.4.0';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
-var SERVER_MIN = '1.3.0';
+var SERVER_MIN = '1.4.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -219,6 +219,12 @@ var App = {
       '<p class="redup kecil tengah" style="margin-top:16px"><a href="#/">Masuk ke aplikasi</a></p></div><div id="toast"></div>';
     if (!k) { $('#hasilVerif').innerHTML = UI.kosong('Kode verifikasi tidak ada', 'Pindai QR pada tanda terima.'); return; }
     T('dokumen.verifikasi', { kode: k }).then(function (d) {
+      if (d.ttd) {
+        $('#hasilVerif').innerHTML = (d.sah ? '<div class="cap-sah ya">' + ikon('cekBulat') + '<div><b style="font-size:18px">Tanda tangan SAH</b><div>Persetujuan ini benar tercatat di aplikasi Bayar Proyek.</div></div></div>'
+          : '<div class="cap-sah tidak">' + ikon('awas') + '<div><b style="font-size:18px">Tanda tangan TIDAK SAH</b><div>' + F.esc(d.pesan || 'Pengajuan dibatalkan.') + '</div></div></div>') +
+          (d.nama ? '<dl class="dl" style="margin-top:18px"><dt>Ditandatangani oleh</dt><dd><b>' + F.esc(d.nama) + '</b></dd><dt>Jabatan</dt><dd>' + F.esc(d.jabatan) + '</dd><dt>Waktu</dt><dd>' + F.esc(String(d.waktu).slice(0, 16)) + (d.darurat ? ' (mode darurat)' : '') + '</dd><dt>Perusahaan</dt><dd>' + F.esc(d.perusahaan || '') + '</dd><dt>No. pengajuan</dt><dd>' + F.esc(d.no_pengajuan || '') + '</dd>' + (d.penerima ? '<dt>Subkontraktor</dt><dd>' + F.esc(d.penerima) + '</dd>' : '') + '<dt>Nilai diajukan (bruto)</dt><dd>' + F.rp(d.nilai) + '</dd><dt>Status pengajuan</dt><dd>' + F.esc(d.status || '') + '</dd></dl>' : '');
+        return;
+      }
       $('#hasilVerif').innerHTML = (d.sah ? '<div class="cap-sah ya">' + ikon('cekBulat') + '<div><b style="font-size:18px">Dokumen SAH</b><div>Diterbitkan oleh aplikasi Bayar Proyek dan tidak diubah.</div></div></div>'
         : '<div class="cap-sah tidak">' + ikon('awas') + '<div><b style="font-size:18px">Dokumen TIDAK SAH</b><div>' + F.esc(d.pesan || 'Dokumen dibatalkan.') + '</div></div></div>') +
         (d.no_dok ? '<dl class="dl" style="margin-top:18px"><dt>Penerbit</dt><dd>' + F.esc(d.perusahaan) + '</dd><dt>No. dokumen</dt><dd>' + F.esc(d.no_dok) + '</dd><dt>No. tanda terima</dt><dd>' + F.esc(d.no_tt) + '</dd><dt>No. pengajuan</dt><dd>' + F.esc(d.no_pengajuan) + '</dd><dt>Jenis</dt><dd>' + F.esc(d.jenis) + '</dd><dt>Penerima</dt><dd>' + F.esc(d.penerima) + '</dd><dt>Nilai ditransfer</dt><dd><b>' + F.rp(d.nilai) + '</b></dd><dt>Tanggal transfer</dt><dd>' + F.tgl(d.tgl_transfer) + '</dd><dt>Terbit</dt><dd>' + F.tgl(d.terbit) + '</dd></dl>' : '');
