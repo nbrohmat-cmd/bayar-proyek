@@ -29,8 +29,8 @@ Router.daftar('dokumen', {
 /* ============================ MASTER: PROYEK & SUBKON ============================ */
 var Master = {
   JENIS_PPH: function () { var t = (Sesi.boot.set && Sesi.boot.set.tarif_pph) || {}; return Object.keys(t).map(function (k) { return [k, t[k].label + ' (' + F.angP(t[k].tarif, 2) + '%)']; }); },
-  simpan: function (aksi, d, segarBoot) {
-    return T(aksi, L(d), { sesudah: [['master.data', L({})]] }).then(function () {
+  simpan: function (aksi, d, segarBoot, pt) {
+    return T(aksi, L(d, pt), { sesudah: [['master.data', L({})]] }).then(function () {
       Toast.tampil('Tersimpan.', 'ok'); Router.muatUlang(); if (segarBoot) App.segarkanBoot();
     });
   },
@@ -40,7 +40,7 @@ var Master = {
       Form.f({ n: 'nama', l: 'Nama proyek', v: r.nama, w: 1, penuh: 1, ph: 'mis. Gedung Kantor Pusat' }) + Form.f({ n: 'lokasi', l: 'Lokasi', v: r.lokasi }) + Form.f({ n: 'tgl_mulai', l: 'Tanggal mulai', t: 'date', v: r.tgl_mulai }) +
       Form.f({ n: 'aktif', l: 'Proyek aktif', t: 'cek', v: r.id ? benar(r.aktif) : true, penuh: 1 }) + '</div>' + Master.tombolHapus(r, 'proyek'),
       siap: function (m) { Master.pasangHapus(m, r, 'proyek', 'master.hapusProyek', true); },
-      kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanProyek', d, true); } });
+      kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanProyek', d, true, r.id_perusahaan); } });
   },
   formSubkon: function (r) {
     r = r || { jenis: 'badan', jenis_pph: 'KONS_KECIL', aktif: true };
@@ -53,7 +53,7 @@ var Master = {
       Form.f({ n: 'rekening', l: 'Rekening bank', v: r.rekening, penuh: 1, ph: 'Bank · No. rekening · a.n.' }) +
       Form.f({ n: 'pkp', l: 'PKP (Pengusaha Kena Pajak)', t: 'cek', v: benar(r.pkp) }) + Form.f({ n: 'aktif', l: 'Aktif', t: 'cek', v: r.id ? benar(r.aktif) : true }) + '</div>' + Master.tombolHapus(r, 'subkontraktor'),
       siap: function (m) { Master.pasangHapus(m, r, 'subkontraktor', 'master.hapusSubkon'); },
-      kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanSubkon', d); } });
+      kirim: function (d) { d.id = r.id || ''; return Master.simpan('master.simpanSubkon', d, false, r.id_perusahaan); } });
   },
   /* Tombol hapus di form ubah: untuk data salah entri / dobel. Server menolak bila data sudah dipakai. */
   tombolHapus: function (r, jenis) {
@@ -64,7 +64,7 @@ var Master = {
     b.onclick = function () {
       Modal.konfirmasi('Hapus ' + jenis, 'Hapus <b>' + F.esc(r.nama) + '</b>? Data yang dihapus tidak bisa dikembalikan.', 'Hapus', 'bahaya').then(function (ya) {
         if (!ya) return; b.classList.add('sibuk');
-        T(aksi, L({ id: r.id }), { sesudah: [['master.data', L({})]] }).then(function () { m.tutup(); Toast.tampil(jenis.charAt(0).toUpperCase() + jenis.slice(1) + ' dihapus.', 'ok'); Router.muatUlang(); if (segarBoot) App.segarkanBoot(); },
+        T(aksi, L({ id: r.id }, r.id_perusahaan), { sesudah: [['master.data', L({})]] }).then(function () { m.tutup(); Toast.tampil(jenis.charAt(0).toUpperCase() + jenis.slice(1) + ' dihapus.', 'ok'); Router.muatUlang(); if (segarBoot) App.segarkanBoot(); },
           function (er) { b.classList.remove('sibuk'); Toast.galat(er); });
       });
     };
@@ -83,12 +83,12 @@ Router.daftar('master', {
       if (tab === 'proyek') {
         var pr = d.proyek.filter(function (r) { return cocok(r.nama + ' ' + r.lokasi); });
         isi = pr.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Nama Proyek</th><th>Lokasi</th><th class="sembunyi-hp">Mulai</th><th>Status</th></tr></thead><tbody>' +
-          pr.map(function (r) { return '<tr class="klik" data-aksi="ubahPr" data-id="' + r.id + '"><td><b>' + F.esc(r.nama) + '</b></td><td>' + F.esc(r.lokasi || '-') + '</td><td class="sembunyi-hp">' + F.tgl(r.tgl_mulai) + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          pr.map(function (r) { return '<tr class="klik" data-aksi="ubahPr" data-id="' + r.id + '"><td><b>' + F.esc(r.nama) + '</b>' + Sesi.labelPt(r.perusahaan) + '</td><td>' + F.esc(r.lokasi || '-') + '</td><td class="sembunyi-hp">' + F.tgl(r.tgl_mulai) + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
           : UI.kosong('Belum ada proyek', 'Tambahkan proyek agar kontrak dan pekerja harian bisa dicatat.');
       } else {
         var sk = d.subkon.filter(function (r) { return cocok(r.nama + ' ' + r.npwp + ' ' + r.hp); });
         isi = sk.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Nama</th><th class="sembunyi-hp">Jenis</th><th class="sembunyi-hp">NPWP</th><th>Jenis PPh</th><th class="sembunyi-hp">WhatsApp</th><th>Status</th></tr></thead><tbody>' +
-          sk.map(function (r) { var t = tp[r.jenis_pph] || {}; return '<tr' + (bolehSk ? ' class="klik" data-aksi="ubahSk" data-id="' + r.id + '"' : '') + '><td><div class="sel-nama"><span class="inisial">' + F.esc(F.inisial(r.nama)) + '</span><b>' + F.esc(r.nama) + '</b></div></td><td class="sembunyi-hp">' + (r.jenis === 'pribadi' ? 'Orang pribadi' : 'Badan usaha') + (benar(r.pkp) ? ' · PKP' : '') + '</td><td class="sembunyi-hp">' + F.esc(r.npwp || '-') + '</td><td><span class="pill biru">' + F.angP(t.tarif || 0, 2) + '%</span> <span class="kecil redup sembunyi-hp">' + F.esc(r.jenis_pph) + '</span></td><td class="sembunyi-hp">' + F.esc(r.hp || '-') + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          sk.map(function (r) { var t = tp[r.jenis_pph] || {}; return '<tr' + (bolehSk ? ' class="klik" data-aksi="ubahSk" data-id="' + r.id + '"' : '') + '><td><div class="sel-nama"><span class="inisial">' + F.esc(F.inisial(r.nama)) + '</span><div><b>' + F.esc(r.nama) + '</b>' + Sesi.labelPt(r.perusahaan) + '</div></div></td><td class="sembunyi-hp">' + (r.jenis === 'pribadi' ? 'Orang pribadi' : 'Badan usaha') + (benar(r.pkp) ? ' · PKP' : '') + '</td><td class="sembunyi-hp">' + F.esc(r.npwp || '-') + '</td><td><span class="pill biru">' + F.angP(t.tarif || 0, 2) + '%</span> <span class="kecil redup sembunyi-hp">' + F.esc(r.jenis_pph) + '</span></td><td class="sembunyi-hp">' + F.esc(r.hp || '-') + '</td><td>' + (benar(r.aktif) ? '<span class="pill hijau dot">Aktif</span>' : '<span class="pill dot">Nonaktif</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
           : UI.kosong('Belum ada subkontraktor', 'Tambahkan subkontraktor sebelum membuat kontrak.');
       }
       ctx.el.innerHTML = '<div class="tabs"><button data-aksi="tab" data-t="proyek" class="' + (tab === 'proyek' ? 'aktif' : '') + '">Proyek (' + d.proyek.length + ')</button><button data-aksi="tab" data-t="subkon" class="' + (tab === 'subkon' ? 'aktif' : '') + '">Subkontraktor (' + d.subkon.length + ')</button></div>' +
@@ -97,7 +97,7 @@ Router.daftar('master', {
       var cari = function (arr, id) { return arr.filter(function (x) { return x.id === id; })[0]; };
       ctx.aksi('tab', function (el) { HST.masterTab = el.getAttribute('data-t'); Router.ke('#/master?tab=' + HST.masterTab); });
       ctx.aksi('cari', debounce(function (el) { st.cari = el.value; Router.tampilkan({ diam: true }); }, 250));
-      ctx.aksi('tambah', function () { if (tab === 'proyek') Master.formProyek(); else Master.formSubkon(); });
+      ctx.aksi('tambah', function () { if (!Sesi.perluPt()) return; if (tab === 'proyek') Master.formProyek(); else Master.formSubkon(); });
       ctx.aksi('ubahPr', function (el) { Master.formProyek(cari(d.proyek, el.getAttribute('data-id'))); });
       ctx.aksi('ubahSk', function (el) { Master.formSubkon(cari(d.subkon, el.getAttribute('data-id'))); });
     });
@@ -173,7 +173,7 @@ var Atur = {
       kirim: function (d) { d.id = r.id || ''; return T('admin.simpanPerusahaan', d, { sesudah: [['admin.data', {}]] }).then(function () { Toast.tampil('Perusahaan tersimpan.', 'ok'); Router.muatUlang(); App.segarkanBoot(); }); } });
   },
   formPengguna: function (r, d) {
-    r = r || { peran: '', cakupan: 'pilih', perusahaan: Sesi.pt || '', aktif: true };
+    r = r || { peran: '', cakupan: 'pilih', perusahaan: Sesi.semua() ? '' : (Sesi.pt || ''), aktif: true };
     var punya = String(r.peran || '').split(','), ptPunya = String(r.perusahaan || '').split(',');
     Modal.form({ judul: r.id ? 'Ubah Pengguna' : 'Tambah Pengguna', lebar: true, isi: '<div class="form-grid">' +
       Form.f({ n: 'email', l: 'Email (untuk masuk)', t: 'email', v: r.email, w: 1, help: 'Dipakai sebagai nama pengguna saat masuk.' }) + Form.f({ n: 'nama', l: 'Nama', v: r.nama, w: 1 }) +
@@ -191,7 +191,7 @@ var Atur = {
       kirim: function (x) { x.id = r.id || ''; if (!x.sandi) delete x.sandi; return T('admin.simpanPengguna', x, { sesudah: [['admin.data', {}]] }).then(function () { Toast.tampil('Pengguna tersimpan.', 'ok'); Router.muatUlang(); }); } });
   },
   migrasi: function () {
-    var m = HST.migrasi = HST.migrasi || { sumber: '', sheet: null, tabel: 'Subkon', namaSheet: '', pt: Sesi.pt || '', hasil: null };
+    var m = HST.migrasi = HST.migrasi || { sumber: '', sheet: null, tabel: 'Subkon', namaSheet: '', pt: Sesi.semua() ? '' : (Sesi.pt || ''), hasil: null };
     var tabel = ['Perusahaan', 'Pengguna', 'Proyek', 'Subkon', 'Pekerja', 'Kontrak', 'Item'];
     var perluPt = ['Proyek', 'Subkon', 'Pekerja', 'Kontrak'].indexOf(m.tabel) > -1;
     var h = m.hasil;

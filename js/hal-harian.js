@@ -7,7 +7,7 @@ var Harian = {
       Form.f({ n: 'kelompok', l: 'Kelompok / mandor', v: w.kelompok }) + Form.f({ n: 'gaji_harian', l: 'Gaji pokok per hari (Rp)', w: 1, v: w.gaji_harian ? F.ang(w.gaji_harian) : '', angka: 1, help: 'Lembur per jam = gaji per hari ÷ 8' }) +
       Form.f({ n: 'uang_makan', l: 'Uang makan per hari (Rp)', v: w.uang_makan ? F.ang(w.uang_makan) : '', angka: 1 }) + Form.f({ n: 'hp', l: 'No. HP', v: w.hp, t: 'tel' }) +
       '<div class="field" style="align-self:end">' + Form.f({ n: 'npwp_ada', l: 'Punya NPWP / NIK terdaftar', t: 'cek', v: w.npwp_ada === true || w.npwp_ada === 'TRUE' || w.npwp_ada === 'true' }) + Form.f({ n: 'aktif', l: 'Aktif', t: 'cek', v: w.id ? (w.aktif === true || w.aktif === 'TRUE' || w.aktif === 'true') : true }) + '</div></div>',
-      kirim: function (d) { d.id = w.id; return T('harian.simpanPekerja', L(d)).then(function () { Toast.tampil('Pekerja tersimpan', 'ok'); Router.muatUlang(); }); } });
+      kirim: function (d) { d.id = w.id; return T('harian.simpanPekerja', L(d, w.id_perusahaan)).then(function () { Toast.tampil('Pekerja tersimpan', 'ok'); Router.muatUlang(); }); } });
   },
   imporPekerja: function () {
     Modal.buka({ judul: 'Impor Data Pekerja', isi: '<p style="margin-top:0">Kolom: <b>Nama, NIK, NPWP (Ya/Tidak), Gaji Harian, Uang Makan, Kelompok, HP</b>. Pekerja dengan NIK yang sama akan diperbarui.</p>',
@@ -71,7 +71,7 @@ Router.daftar('harian', {
       var isi;
       if (tab === 'upah') {
         isi = UI.kartu('Pengajuan Upah Harian', 'Upah pokok + uang makan + lembur (gaji/8 per jam), PPh 21 TER harian', aju.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>No.</th><th class="sembunyi-hp">Proyek</th><th>Periode</th><th class="n sembunyi-hp">Pekerja</th><th class="n">Bruto</th><th class="n sembunyi-hp">PPh</th><th class="n sembunyi-hp">Diterima</th><th>Status</th></tr></thead><tbody>' +
-          aju.map(function (r) { return '<tr class="klik" data-aksi="buka" data-id="' + r.id + '" data-pf="#/harian/' + r.id + '"><td><b>' + F.esc(r.no) + '</b><div class="redup kecil">' + F.esc(r.subkon) + '</div></td><td class="sembunyi-hp">' + F.esc(r.proyek) + '</td><td>' + F.tglP(r.tgl_mulai) + ' – ' + F.tgl(r.tgl_selesai) + '</td><td class="n sembunyi-hp">' + r.jml_pekerja + '</td><td class="n">' + F.rp(r.bayar_bruto) + '</td><td class="n sembunyi-hp">' + F.rp(r.pph) + '</td><td class="n sembunyi-hp">' + F.rp(r.ditransfer) + '</td><td>' + UI.status(r.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada pengajuan upah', admin ? 'Isi absensi dulu, lalu klik <b>Buat pengajuan</b>.' : ''),
+          aju.map(function (r) { return '<tr class="klik" data-aksi="buka" data-id="' + r.id + '" data-pf="#/harian/' + r.id + '"><td><b>' + F.esc(r.no) + '</b><div class="redup kecil">' + F.esc(r.subkon) + '</div></td><td class="sembunyi-hp">' + F.esc(r.proyek) + Sesi.labelPt(r.perusahaan) + '</td><td>' + F.tglP(r.tgl_mulai) + ' – ' + F.tgl(r.tgl_selesai) + '</td><td class="n sembunyi-hp">' + r.jml_pekerja + '</td><td class="n">' + F.rp(r.bayar_bruto) + '</td><td class="n sembunyi-hp">' + F.rp(r.pph) + '</td><td class="n sembunyi-hp">' + F.rp(r.ditransfer) + '</td><td>' + UI.status(r.status) + '</td></tr>'; }).join('') + '</tbody></table></div>' : UI.kosong('Belum ada pengajuan upah', admin ? 'Isi absensi dulu, lalu klik <b>Buat pengajuan</b>.' : ''),
           admin ? '<button class="btn utama kecil" data-aksi="buat">' + ikon('tambah', 's') + ' Buat pengajuan</button>' : '');
       } else {
         var c = st.cari.toLowerCase(), rows = pk.filter(function (w) { return !c || (w.nama + ' ' + w.kelompok + ' ' + w.nik).toLowerCase().indexOf(c) > -1; });
@@ -82,9 +82,9 @@ Router.daftar('harian', {
       ctx.el.innerHTML = '<div class="tabs"><button data-aksi="tab" data-t="upah" class="' + (tab === 'upah' ? 'aktif' : '') + '">Pengajuan Upah (' + aju.length + ')</button><button data-aksi="tab" data-t="pekerja" class="' + (tab === 'pekerja' ? 'aktif' : '') + '">Data Pekerja (' + pk.length + ')</button><a href="#/absensi" class="btn kecil" style="margin-left:auto;align-self:center">' + ikon('absensi', 's') + ' Absensi</a></div>' + isi;
       ctx.aksi('tab', function (el) { HST.harianTab = el.getAttribute('data-t'); Router.ke('#/harian?tab=' + HST.harianTab); });
       ctx.aksi('buka', function (el) { Router.ke('#/harian/' + el.getAttribute('data-id')); });
-      ctx.aksi('buat', Harian.buat);
-      ctx.aksi('tambah', function () { Harian.formPekerja(); });
-      ctx.aksi('impor', Harian.imporPekerja);
+      ctx.aksi('buat', function () { if (Sesi.perluPt()) Harian.buat.apply(this, arguments); });
+      ctx.aksi('tambah', function () { if (Sesi.perluPt()) Harian.formPekerja(); });
+      ctx.aksi('impor', function () { if (Sesi.perluPt()) Harian.imporPekerja.apply(this, arguments); });
       ctx.aksi('ubah', function (el) { if (admin) Harian.formPekerja(pk.filter(function (w) { return w.id === el.getAttribute('data-id'); })[0]); });
       ctx.aksi('cari', debounce(function (el) { st.cari = el.value; Router.tampilkan({ diam: true }); }, 250));
     });

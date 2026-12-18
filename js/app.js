@@ -1,7 +1,7 @@
 /* Versi frontend (dinaikkan setiap rilis; tidak perlu mengubah config.js). */
-var VERSI_APP = '1.6.1';
+var VERSI_APP = '1.7.0';
 /* Versi backend minimal yang dibutuhkan frontend ini. Bila server lebih lama, admin melihat peringatan. */
-var SERVER_MIN = '1.6.1';
+var SERVER_MIN = '1.7.0';
 /* app.js — kerangka aplikasi: layar masuk (Google + akses darurat), sidebar & navigasi bawah sesuai peran,
    pemilih perusahaan/proyek, boot tanpa menunggu saat F5, prefetch per peran & per niat, polling adaptif, PWA. */
 'use strict';
@@ -135,7 +135,7 @@ var App = {
   isiPemilih: function () {
     var b = Sesi.boot; if (!b) return;
     var sp = $('#pilihPt'), sr = $('#pilihPr');
-    sp.innerHTML = b.perusahaan.length ? b.perusahaan.map(function (p) { return '<option value="' + F.esc(p.id) + '"' + (p.id === Sesi.pt ? ' selected' : '') + '>' + F.esc(p.nama) + (p.aktif ? '' : ' (nonaktif)') + '</option>'; }).join('') : '<option value="">Belum ada perusahaan</option>';
+    sp.innerHTML = (b.perusahaan.length > 1 ? '<option value="@semua"' + (Sesi.semua() ? ' selected' : '') + '>Semua perusahaan</option>' : '') + (b.perusahaan.length ? b.perusahaan.map(function (p) { return '<option value="' + F.esc(p.id) + '"' + (p.id === Sesi.pt ? ' selected' : '') + '>' + F.esc(p.nama) + (p.aktif ? '' : ' (nonaktif)') + '</option>'; }).join('') : '<option value="">Belum ada perusahaan</option>');
     sr.innerHTML = '<option value="">Semua proyek</option>' + Sesi.proyekPt().map(function (p) { return '<option value="' + F.esc(p.id) + '"' + (p.id === Sesi.pr ? ' selected' : '') + '>' + F.esc(p.nama) + '</option>'; }).join('');
     $('#infoProyek').innerHTML = Sesi.pr ? '<small>Proyek aktif</small><div style="color:#fff;font-weight:600">' + F.esc(Sesi.namaPr()) + '</div>' : '';
     $('#peranSaya').textContent = (b.me.peranLabel || []).join(', ');

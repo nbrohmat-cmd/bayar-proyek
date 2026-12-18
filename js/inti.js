@@ -168,7 +168,8 @@ var Data = {
   pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid()) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; Data.c[k] = o[k]; }); } catch (e) { } }
 };
 /* Payload dengan lingkup perusahaan & proyek aktif */
-function L(o) { var x = { _pt: Sesi.pt || '' }; if (Sesi.pr) x._pr = Sesi.pr; for (var k in o) x[k] = o[k]; return x; }
+/* pt (opsional): perusahaan pemilik data yang sedang diubah; dipakai saat navbar memilih "Semua perusahaan" */
+function L(o, pt) { var x = { _pt: (Sesi.semua() && pt) ? String(pt) : (Sesi.pt || '') }; if (Sesi.pr) x._pr = Sesi.pr; for (var k in o) x[k] = o[k]; return x; }
 function Q(a, p, o) { return Data.ambil(a, p, o); }
 function T(a, p, o) { return API.panggil(a, p, o); }
 
@@ -186,8 +187,8 @@ var Sesi = {
     try { sessionStorage.setItem('boot_' + this.uid(), JSON.stringify(b)); localStorage.setItem('bp_me', JSON.stringify(b.me)); } catch (e) { }
     var simpanPt = localStorage.getItem('bp_pt_' + this.uid()) || '', simpanPr = localStorage.getItem('bp_pr_' + this.uid()) || '';
     var ids = b.perusahaan.map(function (x) { return x.id; });
-    this.pt = ids.indexOf(simpanPt) > -1 ? simpanPt : (ids[0] || '');
-    var prs = b.proyek.filter(function (x) { return x.id_perusahaan === Sesi.pt; }).map(function (x) { return x.id; });
+    this.pt = ids.indexOf(simpanPt) > -1 || (simpanPt === '@semua' && ids.length > 1) ? simpanPt : (ids[0] || '');
+    var prs = this.proyekPt().map(function (x) { return x.id; });
     this.pr = simpanPr === '' || prs.indexOf(simpanPr) > -1 ? simpanPr : '';
   },
   muatBoot: function () { return T('auth.boot', {}).then(function (b) { Sesi.terapkanBoot(b); return b; }); },
@@ -202,9 +203,14 @@ var Sesi = {
     API.token = ''; this.boot = null; this.me = null;
   },
   berakhir: function (pesan) { if (!this.me) return; this.hapus(); Toast.tampil(pesan || 'Sesi berakhir. Silakan masuk lagi.', 'galat'); App.layarMasuk(); },
-  namaPt: function (id) { var p = (this.boot && this.boot.perusahaan || []).filter(function (x) { return x.id === (id || Sesi.pt); })[0]; return p ? p.nama : ''; },
+  semua: function () { return this.pt === '@semua'; },
+  /* Menambah data baru butuh satu perusahaan; saat "Semua perusahaan" minta pengguna memilih dulu */
+  perluPt: function () { if (!this.semua()) return true; Toast.tampil('Pilih satu perusahaan dulu di bagian atas untuk menambah data baru.', 'galat'); var s = document.getElementById('pilihPt'); if (s) s.focus(); return false; },
+  /* Nama perusahaan kecil di bawah baris tabel, hanya saat "Semua perusahaan" */
+  labelPt: function (nama) { return this.semua() && nama ? '<div class="redup kecil">🏢 ' + F.esc(nama) + '</div>' : ''; },
+  namaPt: function (id) { if (!id && this.semua()) return 'Semua perusahaan'; var p = (this.boot && this.boot.perusahaan || []).filter(function (x) { return x.id === (id || Sesi.pt); })[0]; return p ? p.nama : ''; },
   namaPr: function (id) { var p = (this.boot && this.boot.proyek || []).filter(function (x) { return x.id === (id || Sesi.pr); })[0]; return p ? p.nama : ''; },
-  proyekPt: function () { return (this.boot && this.boot.proyek || []).filter(function (x) { return x.id_perusahaan === Sesi.pt; }); }
+  proyekPt: function () { return (this.boot && this.boot.proyek || []).filter(function (x) { return Sesi.semua() || x.id_perusahaan === Sesi.pt; }); }
 };
 
 /* ===================== Router ===================== */

@@ -5,6 +5,8 @@ var Kontrak = {
   opsiPph: function () { var t = (Sesi.boot.set || {}).tarif_pph || {}; return Object.keys(t).map(function (k) { return [k, t[k].label + ' (' + F.angP(t[k].tarif) + '%)']; }); },
   form: function (k, master) {
     k = k || {};
+    var ptK = k.id_perusahaan || Sesi.pt, milikPt = function (x) { return !x.id_perusahaan || String(x.id_perusahaan) === String(ptK); };
+    master = { proyek: master.proyek.filter(milikPt), subkon: master.subkon.filter(milikPt) };
     var prs = master.proyek.filter(function (p) { return p.aktif === true || p.aktif === 'TRUE' || p.aktif === 'true' || p.id === k.id_proyek; });
     var sbs = master.subkon.filter(function (s) { return s.aktif === true || s.aktif === 'TRUE' || s.aktif === 'true' || s.id === k.id_subkon; });
     if (!prs.length || !sbs.length) { Toast.tampil('Tambahkan proyek dan subkontraktor dulu di menu Proyek & Subkon.', 'galat'); Router.ke('#/master'); return; }
@@ -33,7 +35,7 @@ var Kontrak = {
         ['nilai', 'id_subkon', 'pph_ditanggung'].forEach(function (n) { el(n).addEventListener('input', f); el(n).addEventListener('change', f); });
         f();
       },
-      kirim: function (d) { d.id = k.id; return T('kontrak.simpan', L(d)).then(function (r) { Toast.tampil('Kontrak tersimpan', 'ok'); if (!k.id) Router.ke('#/kontrak/' + r.id); else Router.muatUlang(); }); } });
+      kirim: function (d) { d.id = k.id; return T('kontrak.simpan', L(d, k.id_perusahaan)).then(function (r) { Toast.tampil('Kontrak tersimpan', 'ok'); if (!k.id) Router.ke('#/kontrak/' + r.id); else Router.muatUlang(); }); } });
   },
   formItem: function (idK, it, addendum) {
     it = it || {};
@@ -121,7 +123,7 @@ Router.daftar('kontrak', {
       var gambar = function () {
         var c = st.cari.toLowerCase(), rows = semua.filter(function (r) { return (st.status === 'semua' || r.status === st.status) && (!c || (r.no_spk + ' ' + r.subkon + ' ' + r.uraian + ' ' + r.proyek).toLowerCase().indexOf(c) > -1); });
         $('#tblKontrak', ctx.el).innerHTML = rows.length ? '<div class="tbl-bungkus"><table class="tbl"><thead><tr><th>Subkontraktor / SPK</th><th class="sembunyi-hp">Proyek</th><th class="n">Nilai Kontrak</th><th>Progres</th><th class="n sembunyi-hp">Dibayar</th><th>Status</th></tr></thead><tbody>' +
-          rows.map(function (r, i) { return '<tr class="klik" data-aksi="buka" data-id="' + r.id + '" data-pf="#/kontrak/' + r.id + '"><td><div class="sel-nama"><span class="inisial' + (i % 2 ? ' o' : '') + '">' + F.esc(F.inisial(r.subkon)) + '</span><div><b>' + F.esc(r.subkon) + '</b><div class="redup kecil">' + F.esc(r.no_spk) + ' · ' + F.esc(r.uraian) + '</div></div></div></td><td class="sembunyi-hp">' + F.esc(r.proyek) + '</td><td class="n">' + F.rp(r.nilai) + '</td>' +
+          rows.map(function (r, i) { return '<tr class="klik" data-aksi="buka" data-id="' + r.id + '" data-pf="#/kontrak/' + r.id + '"><td><div class="sel-nama"><span class="inisial' + (i % 2 ? ' o' : '') + '">' + F.esc(F.inisial(r.subkon)) + '</span><div><b>' + F.esc(r.subkon) + '</b><div class="redup kecil">' + F.esc(r.no_spk) + ' · ' + F.esc(r.uraian) + '</div></div></div></td><td class="sembunyi-hp">' + F.esc(r.proyek) + Sesi.labelPt(r.perusahaan) + '</td><td class="n">' + F.rp(r.nilai) + '</td>' +
             '<td style="min-width:140px"><div class="baris" style="flex-wrap:nowrap">' + UI.bilah(r.progres) + '<span class="num kecil tebal">' + F.pct(r.progres, 1) + '</span></div><div class="redup kecil">' + (r.minggu ? 'Minggu ke-' + r.minggu : 'Belum ada progres') + '</div></td><td class="n sembunyi-hp">' + F.rp(r.dibayar) + '</td><td>' + UI.status(r.status === 'aktif' ? r.kesehatan : r.status, r.status === 'aktif' ? null : r.status) + '</td></tr>'; }).join('') +
           '</tbody></table></div>' : UI.kosong('Tidak ada kontrak', admin ? 'Klik <b>Kontrak baru</b> untuk mulai.' : '');
       };
@@ -132,7 +134,7 @@ Router.daftar('kontrak', {
       ctx.aksi('cari', debounce(function (el) { st.cari = el.value; gambar(); }, 150));
       ctx.aksi('status', function (el) { st.status = el.getAttribute('data-s'); $$('.segmen button', ctx.el).forEach(function (b) { b.classList.toggle('aktif', b === el); }); gambar(); });
       ctx.aksi('buka', function (el) { Router.ke('#/kontrak/' + el.getAttribute('data-id')); });
-      ctx.aksi('baru', function () { Kontrak.form(null, master); });
+      ctx.aksi('baru', function () { if (Sesi.perluPt()) Kontrak.form(null, master); });
     });
   },
   detail: function (ctx) {
